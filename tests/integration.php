@@ -5,26 +5,53 @@ declare(strict_types=1);
 $baseApi = 'http://127.0.0.1:8000';
 $baseManager = 'http://127.0.0.1:9000';
 
-$agentName = getenv('EXPECTED_AGENT_NAME') ?: 'local-manager';
+$agentName =
+    getenv('EXPECTED_AGENT_NAME')
+    ?: 'local-manager';
 
-function request(string $url, string $method = 'GET', array $headers = []): array
-{
-    $context = stream_context_create([
-        'http' => [
-            'method' => $method,
-            'header' => implode("\r\n", $headers),
-            'ignore_errors' => true,
-            'timeout' => 3
-        ]
-    ]);
+function request(
+    string $url,
+    string $method = 'GET',
+    array $headers = []
+): array {
 
-    $body = @file_get_contents($url, false, $context);
+    $context =
+        stream_context_create([
+            'http' => [
+                'method' => $method,
+                'header' => implode(
+                    "\r\n",
+                    $headers
+                ),
+                'ignore_errors' => true,
+                'timeout' => 3
+            ]
+        ]);
+
+    $body =
+        @file_get_contents(
+            $url,
+            false,
+            $context
+        );
 
     $status = 0;
 
-    foreach ($http_response_header ?? [] as $header) {
-        if (preg_match('/^HTTP\/\S+\s+(\d+)/', $header, $matches)) {
-            $status = (int) $matches[1];
+    foreach (
+        $http_response_header ?? []
+        as $header
+    ) {
+
+        if (
+            preg_match(
+                '/^HTTP\/\S+\s+(\d+)/',
+                $header,
+                $matches
+            )
+        ) {
+
+            $status =
+                (int) $matches[1];
         }
     }
 
@@ -34,23 +61,41 @@ function request(string $url, string $method = 'GET', array $headers = []): arra
     ];
 }
 
-function assertTrue(bool $condition, string $message): void
-{
+function assertTrue(
+    bool $condition,
+    string $message
+): void {
+
     if (!$condition) {
-        throw new RuntimeException($message);
+
+        throw new RuntimeException(
+            $message
+        );
     }
 
     echo "[PASS] $message\n";
 }
 
-function waitForService(string $url, int $timeout = 30): void
-{
-    $deadline = time() + $timeout;
+function waitForService(
+    string $url,
+    int $timeout = 30
+): void {
 
-    while (time() < $deadline) {
-        $response = request($url);
+    $deadline =
+        time() + $timeout;
 
-        if ($response['status'] >= 200 && $response['status'] < 300) {
+    while (
+        time() < $deadline
+    ) {
+
+        $response =
+            request($url);
+
+        if (
+            $response['status'] >= 200
+            && $response['status'] < 300
+        ) {
+
             return;
         }
 
@@ -64,8 +109,6 @@ function waitForService(string $url, int $timeout = 30): void
 
 try {
 
-    // Connect to PostgreSQL
-
     $pdo = new PDO(
         sprintf(
             'pgsql:host=%s;port=%s;dbname=%s',
@@ -76,33 +119,63 @@ try {
         getenv('DB_USER'),
         getenv('DB_PASS'),
         [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION
+            PDO::ATTR_ERRMODE =>
+                PDO::ERRMODE_EXCEPTION
         ]
     );
 
     echo "Database connection successful\n";
 
-    // Wait for services
+    /*
+     * Wait for PHP API
+     */
 
-    waitForService("$baseApi/api/hosts");
-    assertTrue(true, 'PHP API is healthy');
-
-    waitForService("$baseManager/health");
-    assertTrue(true, 'Java Manager is healthy');
-
-    // Verify automatic agent registration
-
-    $statement = $pdo->prepare(
-        'SELECT token, last_seen
-         FROM agents
-         WHERE name = :name'
+    waitForService(
+        "$baseApi/api/hosts"
     );
+
+    assertTrue(
+        true,
+        'PHP API is healthy'
+    );
+
+    /*
+     * Wait for Manager
+     */
+
+    waitForService(
+        "$baseManager/health"
+    );
+
+    assertTrue(
+        true,
+        'Java Manager is healthy'
+    );
+
+    /*
+     * Verify Agent Registration
+     */
+
+    $statement =
+        $pdo->prepare(
+            '
+            SELECT token,
+                   last_seen
+            FROM agents
+            WHERE name = :name
+            ORDER BY id DESC
+            LIMIT 1
+            '
+        );
 
     $statement->execute([
         'name' => $agentName
     ]);
 
-    $agent = $statement->fetch(PDO::FETCH_ASSOC);
+    $agent =
+        $statement->fetch(
+            PDO::FETCH_ASSOC
+        );
 
     assertTrue(
         $agent !== false,
@@ -119,43 +192,58 @@ try {
         'Agent last_seen was initialized'
     );
 
-    $lastSeenBefore = $agent['last_seen'];
+    $lastSeenBefore =
+        $agent['last_seen'];
 
-    // Verify heartbeat
+    /*
+     * Verify Automatic Heartbeat
+     */
 
-    sleep(2);
+    echo "Waiting for automatic heartbeat...\n";
 
-    $heartbeat = request(
-        "$baseApi/api/agents/heartbeat",
-        'POST',
-        [
-            'Authorization: Bearer ' . $agent['token']
-        ]
-    );
+    $heartbeatReceived =
+        false;
+
+    for (
+        $i = 0;
+        $i < 45;
+        $i++
+    ) {
+
+        sleep(1);
+
+        $statement->execute([
+            'name' => $agentName
+        ]);
+
+        $updatedAgent =
+            $statement->fetch(
+                PDO::FETCH_ASSOC
+            );
+
+        if (
+            $updatedAgent !== false
+            && $updatedAgent['last_seen']
+                !== $lastSeenBefore
+        ) {
+
+            $heartbeatReceived =
+                true;
+
+            break;
+        }
+    }
 
     assertTrue(
-        $heartbeat['status'] >= 200 &&
-        $heartbeat['status'] < 300,
-        'Agent heartbeat was accepted'
-    );
-
-    // Verify database update
-
-    $statement->execute([
-        'name' => $agentName
-    ]);
-
-    $updatedAgent = $statement->fetch(PDO::FETCH_ASSOC);
-
-    assertTrue(
-        $updatedAgent !== false &&
-        $updatedAgent['last_seen'] !== $lastSeenBefore,
-        'Agent last_seen was updated'
+        $heartbeatReceived,
+        'Manager heartbeat updated last_seen automatically'
     );
 
     echo "\nAll integration tests passed!\n";
 
-} catch (Throwable $exception) {
+} catch (
+    Throwable $exception
+) {
 
     fwrite(
         STDERR,
