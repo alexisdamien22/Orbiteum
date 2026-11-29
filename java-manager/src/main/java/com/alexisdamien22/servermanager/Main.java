@@ -13,6 +13,7 @@ import com.alexisdamien22.servermanager.http.StartApplicationHandler;
 import com.alexisdamien22.servermanager.http.StopApplicationHandler;
 import com.alexisdamien22.servermanager.http.ApplicationLogsHandler;
 import com.alexisdamien22.servermanager.http.RestartApplicationHandler;
+import com.alexisdamien22.servermanager.agent.AgentHeartbeatService;
 import com.sun.net.httpserver.HttpServer;
 
 import java.net.InetSocketAddress;
@@ -53,6 +54,16 @@ public class Main {
                 "Registered agent "
                 + agentInfo.getAgentId()
             );
+
+            AgentHeartbeatService
+                heartbeatService =
+                new AgentHeartbeatService(
+                    registrationService,
+                    agentInfo,
+                    30
+                );
+
+            heartbeatService.start();
 
         } catch (Exception exception) {
 

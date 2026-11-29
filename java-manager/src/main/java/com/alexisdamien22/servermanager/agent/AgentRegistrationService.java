@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public class AgentRegistrationService {
+public class AgentRegistrationService implements AgentClient {
 
     private final String apiUrl;
 
@@ -101,6 +101,50 @@ public class AgentRegistrationService {
                 agentId,
                 token
         );
+    }
+
+    public void heartbeat(
+        AgentInfo agentInfo)
+        throws IOException {
+
+        URL url =
+            new URL(
+                apiUrl
+                + "/api/agents/heartbeat"
+            );
+
+        HttpURLConnection connection =
+            (HttpURLConnection)
+                url.openConnection();
+
+        connection.setRequestMethod(
+            "POST"
+        );
+
+        connection.setDoOutput(
+            true
+        );
+
+        connection.setRequestProperty(
+            "Authorization",
+            "Bearer "
+            + agentInfo.getToken()
+        );
+
+        int responseCode =
+            connection.getResponseCode();
+
+        if (responseCode != 200) {
+
+            throw new IOException(
+                "Heartbeat failed: "
+                + responseCode
+            );
+        }
+
+        connection
+            .getInputStream()
+            .close();
     }
 
     private long extractLong(
