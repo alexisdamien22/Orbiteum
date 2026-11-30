@@ -1,0 +1,226 @@
+name: Job Execution Lifecycle
+
+on:
+  workflow_dispatch:
+
+  push:
+    branches:
+      - main
+      - feature/job-assignment
+
+permissions:
+  contents: read
+
+jobs:
+
+  lifecycle:
+
+    runs-on: ubuntu-latest
+
+    services:
+
+      postgres:
+        image: postgres:16
+
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: server_manager_test
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U test_user -d server_manager_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_NAME: server_manager_test
+      DB_USER: test_user
+      DB_PASS: test_password
+
+    steps:
+
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo,pdo_pgsql
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Composer Install
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Create Environment
+        run: |
+          printf "DB_HOST=%s\nDB_PORT=%s\nDB_NAME=%s\nDB_USER=%s\nDB_PASS=%s\n" \
+          "$DB_HOST" "$DB_PORT" "$DB_NAME" "$DB_USER" "$DB_PASS" > .env
+
+      - name: Install Database
+        run: |
+          PGPASSWORD="$DB_PASS" psql \
+            -h "$DB_HOST" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -f database/database.sql
+
+      - name: Insert Host
+        run: |
+          HOST_ID=$(
+            PGPASSWORD="$DB_PASS" psql \
+            -X -q -A -t \
+            -h "$DB_HOST" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -c "
+            INSERT INTO hosts
+            (
+              name,
+              type,
+              hostname,
+              connection_type
+            )
+            VALUES
+            (
+              'CI Host',
+              'local',
+              'localhost',
+              'local'
+            )
+            RETURNING id;
+            "
+          )
+
+          HOST_ID=$(echo "$HOST_ID" | tr -d '[:space:]')
+
+          echo "HOST_ID=$HOST_ID" >> $GITHUB_ENV
+
+      - name: Insert Test Job
+        run: |
+          JOB_ID=$(
+            PGPASSWORD="$DB_PASS" psql \
+            -X -q -A -t \
+            -h "$DB_HOST" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -c "
+            INSERT INTO installation_jobs
+            (
+              host_id,
+              installation_type,
+              configuration
+            )
+            VALUES
+            (
+              $HOST_ID,
+              'automatic',
+              '{}'
+            )
+            RETURNING id;
+            "
+          )
+
+          JOB_ID=$(echo "$JOB_ID" | tr -d '[:space:]')
+
+          echo "JOB_ID=$JOB_ID" >> $GITHUB_ENV
+
+      - name: Start PHP API
+        run: |
+          php -S 127.0.0.1:8000 \
+            -t api-php api-php/index.php \
+            > /tmp/api.log 2>&1 &
+
+      - name: Build Manager
+        run: |
+          cd java-manager
+          mvn -B clean package
+
+      - name: Start Manager
+        run: |
+          cd java-manager
+
+          mvn exec:java \
+            -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
+            > /tmp/manager.log 2>&1 &
+
+      - name: Wait For Completion
+        run: |
+          for i in {1..30}; do
+
+            STATUS=$(
+              PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
+              -h "$DB_HOST" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "
+              SELECT status
+              FROM installation_jobs
+              WHERE id = $JOB_ID
+              "
+            )
+
+            STATUS=$(echo "$STATUS" | tr -d '[:space:]')
+
+            echo "Current status: $STATUS"
+
+            if [ "$STATUS" = "completed" ]; then
+              exit 0
+            fi
+
+            sleep 1
+
+          done
+
+          exit 1
+
+      - name: Verify Completion
+        run: |
+          STATUS=$(
+            PGPASSWORD="$DB_PASS" psql \
+            -X -q -A -t \
+            -h "$DB_HOST" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -c "
+            SELECT status
+            FROM installation_jobs
+            WHERE id = $JOB_ID
+            "
+          )
+
+          test "$STATUS" = "completed"
+
+      - name: Verify completed_at
+        run: |
+          COMPLETED_AT=$(
+            PGPASSWORD="$DB_PASS" psql \
+            -X -q -A -t \
+            -h "$DB_HOST" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -c "
+            SELECT completed_at
+            FROM installation_jobs
+            WHERE id = $JOB_ID
+            "
+          )
+
+          test -n "$COMPLETED_AT"
+
+      - name: Debug API Log
+        if: always()
+        run: cat /tmp/api.log
+
+      - name: Debug Manager Log
+        if: always()
+        run: cat /tmp/manager.log
