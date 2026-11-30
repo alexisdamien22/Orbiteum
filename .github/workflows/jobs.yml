@@ -7,13 +7,15 @@ on:
     branches:
       - main
       - feature/job-claiming
-
     paths:
       - 'api-php/**'
       - 'java-manager/**'
       - 'database/**'
       - 'tests/**'
       - '.github/workflows/job-claim.yml'
+
+permissions:
+  contents: read
 
 jobs:
 
@@ -73,51 +75,66 @@ jobs:
             -p "$DB_PORT" \
             -U "$DB_USER" \
             -d "$DB_NAME" \
+            -v ON_ERROR_STOP=1 \
             -f database/database.sql
 
       - name: Insert Test Host
         run: |
-          PGPASSWORD="$DB_PASS" psql \
-            -h "$DB_HOST" \
-            -U "$DB_USER" \
-            -d "$DB_NAME" \
-            -c "
-            INSERT INTO hosts
-            (
-              name,
-              type,
-              hostname,
-              connection_type
-            )
-            VALUES
-            (
-              'CI Host',
-              'local',
-              'localhost',
-              'local'
-            );
-            "
+          HOST_ID=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -h "$DB_HOST" \
+              -p "$DB_PORT" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -At \
+              -c "
+              INSERT INTO hosts
+              (
+                name,
+                type,
+                hostname,
+                connection_type
+              )
+              VALUES
+              (
+                'CI Host',
+                'local',
+                'localhost',
+                'local'
+              )
+              RETURNING id;
+              "
+          )
+
+          echo "HOST_ID=$HOST_ID" >> $GITHUB_ENV
 
       - name: Insert Test Job
         run: |
-          PGPASSWORD="$DB_PASS" psql \
-            -h "$DB_HOST" \
-            -U "$DB_USER" \
-            -d "$DB_NAME" \
-            -c "
-            INSERT INTO installation_jobs
-            (
-              host_id,
-              installation_type,
-              configuration
-            )
-            VALUES
-            (
-              1,
-              'automatic',
-              '{}'
-            );
-            "
+          JOB_ID=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -h "$DB_HOST" \
+              -p "$DB_PORT" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -At \
+              -c "
+              INSERT INTO installation_jobs
+              (
+                host_id,
+                installation_type,
+                configuration
+              )
+              VALUES
+              (
+                $HOST_ID,
+                'automatic',
+                '{}'
+              )
+              RETURNING id;
+              "
+          )
+
+          echo "JOB_ID=$JOB_ID" >> $GITHUB_ENV
 
       - name: Start PHP API
         run: |
@@ -134,6 +151,7 @@ jobs:
               > /dev/null
 
             then
+              echo "API ready"
               exit 0
             fi
 
@@ -141,39 +159,66 @@ jobs:
 
           done
 
+          echo "API did not start"
           cat /tmp/api.log
           exit 1
 
       - name: Claim Job
         run: |
-          RESPONSE=$(curl -s \
-            -X POST \
-            http://127.0.0.1:8000/api/agents/jobs/claim)
+          RESPONSE=$(
+            curl -s \
+              -X POST \
+              http://127.0.0.1:8000/api/agents/jobs/claim
+          )
 
           echo "$RESPONSE"
 
           echo "$RESPONSE" | grep '"job"'
           echo "$RESPONSE" | grep '"id"'
+          echo "$RESPONSE" | grep '"queued"'
 
       - name: Verify Job Status
         run: |
           STATUS=$(
             PGPASSWORD="$DB_PASS" psql \
               -h "$DB_HOST" \
+              -p "$DB_PORT" \
               -U "$DB_USER" \
               -d "$DB_NAME" \
               -At \
               -c "
               SELECT status
               FROM installation_jobs
-              WHERE id = 1
+              WHERE id = $JOB_ID
               "
           )
 
-          echo "$STATUS"
+          echo "Status: $STATUS"
 
           test "$STATUS" = "queued"
 
+      - name: Verify Started At
+        run: |
+          STARTED_AT=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -h "$DB_HOST" \
+              -p "$DB_PORT" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -At \
+              -c "
+              SELECT started_at
+              FROM installation_jobs
+              WHERE id = $JOB_ID
+              "
+          )
+
+          echo "Started at: $STARTED_AT"
+
+          test -n "$STARTED_AT"
+
       - name: Debug API Log
         if: always()
-        run: cat /tmp/api.log
+        run: |
+          echo "===== API LOG ====="
+          cat /tmp/api.log
