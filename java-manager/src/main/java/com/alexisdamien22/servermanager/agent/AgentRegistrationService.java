@@ -6,8 +6,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 
 import java.nio.charset.StandardCharsets;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+
+import com.alexisdamien22.servermanager.util.JsonUtils;
 
 public class AgentRegistrationService implements AgentClient {
 
@@ -86,13 +86,13 @@ public class AgentRegistrationService implements AgentClient {
                 );
 
         long agentId =
-                extractLong(
+                JsonUtils.extractLong(
                         response,
                         "agentId"
                 );
 
         String token =
-                extractString(
+                JsonUtils.extractString(
                         response,
                         "token"
                 );
@@ -145,45 +145,5 @@ public class AgentRegistrationService implements AgentClient {
         connection
             .getInputStream()
             .close();
-    }
-
-    private long extractLong(
-        String json,
-        String key) {
-
-        Pattern pattern = Pattern.compile(
-            "\"" + Pattern.quote(key)
-            + "\"\\s*:\\s*([0-9]+)"
-        );
-
-        Matcher matcher = pattern.matcher(json);
-
-        if (!matcher.find()) {
-            throw new IllegalArgumentException(
-                "Missing or invalid JSON field: " + key
-            );
-        }
-
-        return Long.parseLong(matcher.group(1));
-    }
-
-    private String extractString(
-        String json,
-        String key) {
-
-        Pattern pattern = Pattern.compile(
-            "\"" + Pattern.quote(key)
-            + "\"\\s*:\\s*\"([^\"]*)\""
-        );
-
-        Matcher matcher = pattern.matcher(json);
-
-        if (!matcher.find()) {
-            throw new IllegalArgumentException(
-                "Missing JSON field: " + key
-            );
-        }
-
-        return matcher.group(1);
     }
 }

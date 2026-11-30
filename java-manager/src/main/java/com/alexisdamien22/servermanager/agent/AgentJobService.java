@@ -1,9 +1,15 @@
 package com.alexisdamien22.servermanager.agent;
 
+import com.alexisdamien22.servermanager.util.JsonUtils;
+
 import java.io.IOException;
+
 import java.net.HttpURLConnection;
 import java.net.URL;
+
 import java.nio.charset.StandardCharsets;
+
+import java.util.Optional;
 
 public class AgentJobService {
 
@@ -19,7 +25,7 @@ public class AgentJobService {
         this.agentInfo = agentInfo;
     }
 
-    public String claimJob()
+    public Optional<JobInfo> claimJob()
             throws IOException {
 
         URL url =
@@ -46,20 +52,64 @@ public class AgentJobService {
                 + agentInfo.getToken()
         );
 
-        if (connection.getResponseCode()
-                != 200) {
+        int responseCode =
+                connection.getResponseCode();
+
+        if (responseCode != 200) {
 
             throw new IOException(
                     "Job claim failed: "
-                    + connection.getResponseCode()
+                    + responseCode
             );
         }
 
-        return new String(
-                connection
-                        .getInputStream()
-                        .readAllBytes(),
-                StandardCharsets.UTF_8
+        String response =
+                new String(
+                        connection
+                                .getInputStream()
+                                .readAllBytes(),
+                        StandardCharsets.UTF_8
+                );
+
+        if (
+                JsonUtils.containsNull(
+                        response,
+                        "job"
+                )
+        ) {
+
+            return Optional.empty();
+        }
+
+        long id =
+                JsonUtils.extractLong(
+                        response,
+                        "id"
+                );
+
+        String status =
+                JsonUtils.extractString(
+                        response,
+                        "status"
+                );
+
+        String installationType =
+                JsonUtils.extractString(
+                        response,
+                        "installation_type"
+                );
+
+        JobInfo job =
+                new JobInfo(
+                        id,
+                        null,
+                        null,
+                        installationType,
+                        status
+                );
+
+        return Optional.of(
+                job
         );
     }
 }

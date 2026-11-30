@@ -1,0 +1,48 @@
+package com.alexisdamien22.servermanager.agent;
+
+public class JobInfo {
+
+    private final long id;
+
+    private final Long hostId;
+
+    private final Long serverId;
+
+    private final String installationType;
+
+    private final String status;
+
+    public JobInfo(
+            long id,
+            Long hostId,
+            Long serverId,
+            String installationType,
+            String status) {
+
+        this.id = id;
+        this.hostId = hostId;
+        this.serverId = serverId;
+        this.installationType = installationType;
+        this.status = status;
+    }
+
+    public long getId() {
+        return id;
+    }
+
+    public Long getHostId() {
+        return hostId;
+    }
+
+    public Long getServerId() {
+        return serverId;
+    }
+
+    public String getInstallationType() {
+        return installationType;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+}

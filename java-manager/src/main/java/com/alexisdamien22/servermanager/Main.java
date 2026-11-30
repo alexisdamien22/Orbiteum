@@ -3,6 +3,7 @@ package com.alexisdamien22.servermanager;
 import com.alexisdamien22.servermanager.agent.AgentInfo;
 import com.alexisdamien22.servermanager.agent.AgentJobService;
 import com.alexisdamien22.servermanager.agent.AgentRegistrationService;
+import com.alexisdamien22.servermanager.agent.JobInfo;
 import com.alexisdamien22.servermanager.application.ApplicationManager;
 import com.alexisdamien22.servermanager.config.ApplicationConfig;
 import com.alexisdamien22.servermanager.config.ConfigLoader;
@@ -18,6 +19,7 @@ import com.alexisdamien22.servermanager.agent.AgentHeartbeatService;
 import com.sun.net.httpserver.HttpServer;
 
 import java.net.InetSocketAddress;
+import java.util.Optional;
 
 public class Main {
 
@@ -68,11 +70,33 @@ public class Main {
 
             AgentJobService jobService =
             new AgentJobService(
-                    config
-                            .getApi()
-                            .getUrl(),
-                    agentInfo
+                config.getApi().getUrl(),
+                agentInfo
             );
+
+            try {
+
+                Optional<JobInfo> job =
+                    jobService.claimJob();
+
+                if (job.isPresent()) {
+
+                    System.out.println(
+                        "Claimed job "
+                        + job.get().getId()
+                    );
+
+                } else {
+
+                    System.out.println(
+                        "No jobs available"
+                    );
+                }
+
+            } catch (Exception exception) {
+
+                exception.printStackTrace();
+            }
 
         } catch (Exception exception) {
 
