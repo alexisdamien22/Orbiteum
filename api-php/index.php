@@ -38,6 +38,9 @@ $router->post('/api/servers/:id/console', [ServersController::class, 'sendConsol
 
 // JOB ROUTES
 $router->post('/api/agents/jobs/claim',[JobsController::class, 'claim']);
+$router->post('/api/jobs/:id/start',[JobsController::class, 'start']);
+$router->post('/api/jobs/:id/complete',[JobsController::class, 'complete']);
+$router->post('/api/jobs/:id/fail',[JobsController::class, 'fail']);
 
 // CONFIG FILES
 $router->get('/api/servers/:id/configs', [ConfigsController::class, 'list']);

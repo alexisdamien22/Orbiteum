@@ -93,4 +93,98 @@ class JobsController
             ]);
         }
     }
+
+    public static function start(
+        array $params = []
+    ): void {
+
+        $database = get_db();
+
+        $statement =
+            $database->prepare(
+                '
+                UPDATE installation_jobs
+                SET
+                    status = :status,
+                    started_at = NOW()
+                WHERE id = :id
+                '
+            );
+
+        $statement->execute([
+            'status' => 'installing',
+            'id' => $params['id']
+        ]);
+
+        echo json_encode([
+            'success' => true
+        ]);
+    }
+
+    public static function complete(
+        array $params = []
+    ): void {
+
+        $database = get_db();
+
+        $statement =
+            $database->prepare(
+                '
+                UPDATE installation_jobs
+                SET
+                    status = :status,
+                    progress = 100,
+                    completed_at = NOW()
+                WHERE id = :id
+                '
+            );
+
+        $statement->execute([
+            'status' => 'completed',
+            'id' => $params['id']
+        ]);
+
+        echo json_encode([
+            'success' => true
+        ]);
+    }
+
+    public static function fail(
+        array $params = []
+    ): void {
+
+        $body =
+            json_decode(
+                file_get_contents(
+                    'php://input'
+                ),
+                true
+            );
+
+        $database = get_db();
+
+        $statement =
+            $database->prepare(
+                '
+                UPDATE installation_jobs
+                SET
+                    status = :status,
+                    error_message = :error,
+                    completed_at = NOW()
+                WHERE id = :id
+                '
+            );
+
+        $statement->execute([
+            'status' => 'failed',
+            'error' =>
+                $body['error']
+                ?? 'Unknown error',
+            'id' => $params['id']
+        ]);
+
+        echo json_encode([
+            'success' => true
+        ]);
+    }
 }

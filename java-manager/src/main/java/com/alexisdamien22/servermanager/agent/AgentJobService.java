@@ -206,4 +206,67 @@ public class AgentJobService {
 			);
 		}
 	}
+
+	public void failJob(
+        long jobId,
+        String error)
+        throws IOException,
+            InterruptedException {
+
+		String payload =
+			"""
+			{
+				"error":"%s"
+			}
+				"""
+			.formatted(
+				error.replace(
+					"\"",
+					"'"
+					)
+			);
+
+		HttpRequest request =
+			HttpRequest
+				.newBuilder()
+				.uri(
+					URI.create(
+						apiUrl
+						+ "/api/jobs/"
+						+ jobId
+						+ "/fail"
+					)
+				)
+				.header(
+					"Content-Type",
+					"application/json"
+				)
+				.POST(
+					HttpRequest
+						.BodyPublishers
+						.ofString(
+							payload
+						)
+				)
+				.build();
+
+		HttpResponse<String> response =
+			client.send(
+				request,
+				HttpResponse
+					.BodyHandlers
+					.ofString()
+			);
+
+		if (
+			response.statusCode()
+			!= 200
+		) {
+
+			throw new IOException(
+				"Failed to fail job "
+				+ jobId
+			);
+		}
+	}
 }

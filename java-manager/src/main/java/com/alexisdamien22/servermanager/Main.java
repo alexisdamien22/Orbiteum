@@ -83,7 +83,7 @@ public class Main {
                 if (job.isPresent()) {
 
                     JobInfo claimedJob =
-                            job.get();
+                        job.get();
 
                     System.out.println(
                         "Claimed job "

@@ -7,33 +7,58 @@ public class JobExecutionService {
     public JobExecutionService(
             AgentJobService jobService) {
 
-        this.jobService = jobService;
+        this.jobService =
+                jobService;
     }
 
     public void execute(
             JobInfo job)
             throws Exception {
 
-        jobService.startJob(
-                job.getId()
-        );
+        try {
 
-        System.out.println(
-                "Executing job "
-                + job.getId()
-        );
+            jobService.startJob(
+                    job.getId()
+            );
 
-        Thread.sleep(
-                5000
-        );
+            System.out.println(
+                    "Executing job "
+                    + job.getId()
+            );
 
-        jobService.completeJob(
-                job.getId()
-        );
+            System.out.println(
+                    "Type: "
+                    + job.getInstallationType()
+            );
 
-        System.out.println(
-                "Completed job "
-                + job.getId()
-        );
+            Thread.sleep(
+                    5000
+            );
+
+            jobService.completeJob(
+                    job.getId()
+            );
+
+            System.out.println(
+                    "Completed job "
+                    + job.getId()
+            );
+
+        } catch (Exception exception) {
+
+            try {
+
+                jobService.failJob(
+                        job.getId(),
+                        exception.getMessage()
+                );
+
+            } catch (Exception ignored) {
+
+                ignored.printStackTrace();
+            }
+
+            throw exception;
+        }
     }
 }
