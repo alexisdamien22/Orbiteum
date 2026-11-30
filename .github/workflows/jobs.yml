@@ -1,0 +1,179 @@
+name: Job Claim Tests
+
+on:
+  workflow_dispatch:
+
+  push:
+    branches:
+      - main
+      - feature/job-claiming
+
+    paths:
+      - 'api-php/**'
+      - 'java-manager/**'
+      - 'database/**'
+      - 'tests/**'
+      - '.github/workflows/job-claim.yml'
+
+jobs:
+
+  job-claim:
+
+    runs-on: ubuntu-latest
+
+    services:
+
+      postgres:
+        image: postgres:16
+
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: server_manager_test
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U test_user -d server_manager_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_NAME: server_manager_test
+      DB_USER: test_user
+      DB_PASS: test_password
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo,pdo_pgsql
+
+      - name: Composer Install
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Create Environment
+        run: |
+          printf "DB_HOST=%s\nDB_PORT=%s\nDB_NAME=%s\nDB_USER=%s\nDB_PASS=%s\n" \
+            "$DB_HOST" "$DB_PORT" "$DB_NAME" "$DB_USER" "$DB_PASS" > .env
+
+      - name: Install Database
+        run: |
+          PGPASSWORD="$DB_PASS" psql \
+            -h "$DB_HOST" \
+            -p "$DB_PORT" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -f database/database.sql
+
+      - name: Insert Test Host
+        run: |
+          PGPASSWORD="$DB_PASS" psql \
+            -h "$DB_HOST" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -c "
+            INSERT INTO hosts
+            (
+              name,
+              type,
+              hostname,
+              connection_type
+            )
+            VALUES
+            (
+              'CI Host',
+              'local',
+              'localhost',
+              'local'
+            );
+            "
+
+      - name: Insert Test Job
+        run: |
+          PGPASSWORD="$DB_PASS" psql \
+            -h "$DB_HOST" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -c "
+            INSERT INTO installation_jobs
+            (
+              host_id,
+              installation_type,
+              configuration
+            )
+            VALUES
+            (
+              1,
+              'automatic',
+              '{}'
+            );
+            "
+
+      - name: Start PHP API
+        run: |
+          php -S 127.0.0.1:8000 \
+            -t api-php api-php/index.php \
+            > /tmp/api.log 2>&1 &
+
+      - name: Wait For API
+        run: |
+          for i in {1..30}; do
+
+            if curl -fsS \
+              http://127.0.0.1:8000/api/hosts \
+              > /dev/null
+
+            then
+              exit 0
+            fi
+
+            sleep 1
+
+          done
+
+          cat /tmp/api.log
+          exit 1
+
+      - name: Claim Job
+        run: |
+          RESPONSE=$(curl -s \
+            -X POST \
+            http://127.0.0.1:8000/api/agents/jobs/claim)
+
+          echo "$RESPONSE"
+
+          echo "$RESPONSE" | grep '"job"'
+          echo "$RESPONSE" | grep '"id"'
+
+      - name: Verify Job Status
+        run: |
+          STATUS=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -h "$DB_HOST" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -At \
+              -c "
+              SELECT status
+              FROM installation_jobs
+              WHERE id = 1
+              "
+          )
+
+          echo "$STATUS"
+
+          test "$STATUS" = "queued"
+
+      - name: Debug API Log
+        if: always()
+        run: cat /tmp/api.log
