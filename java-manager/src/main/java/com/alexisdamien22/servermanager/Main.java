@@ -1,10 +1,10 @@
 package com.alexisdamien22.servermanager;
 
 import com.alexisdamien22.servermanager.agent.AgentInfo;
+import com.alexisdamien22.servermanager.agent.AgentJobPollingService;
 import com.alexisdamien22.servermanager.agent.AgentJobService;
 import com.alexisdamien22.servermanager.agent.AgentRegistrationService;
 import com.alexisdamien22.servermanager.agent.JobExecutionService;
-import com.alexisdamien22.servermanager.agent.JobInfo;
 import com.alexisdamien22.servermanager.application.ApplicationManager;
 import com.alexisdamien22.servermanager.config.ApplicationConfig;
 import com.alexisdamien22.servermanager.config.ConfigLoader;
@@ -20,7 +20,6 @@ import com.alexisdamien22.servermanager.agent.AgentHeartbeatService;
 import com.sun.net.httpserver.HttpServer;
 
 import java.net.InetSocketAddress;
-import java.util.Optional;
 
 public class Main {
 
@@ -77,35 +76,21 @@ public class Main {
 
             try {
 
-                Optional<JobInfo> job =
-                    jobService.claimJob();
-
-                if (job.isPresent()) {
-
-                    JobInfo claimedJob =
-                        job.get();
-
-                    System.out.println(
-                        "Claimed job "
-                        + claimedJob.getId()
+                JobExecutionService
+                    executionService =
+                    new JobExecutionService(
+                        jobService
                     );
 
-                    JobExecutionService
-                        executionService =
-                        new JobExecutionService(
-                            jobService
-                        );
-
-                    executionService.execute(
-                        claimedJob
+                AgentJobPollingService
+                    pollingService =
+                    new AgentJobPollingService(
+                        jobService,
+                        executionService,
+                        10
                     );
 
-                } else {
-
-                    System.out.println(
-                        "No jobs available"
-                    );
-                }
+            pollingService.start();
 
             } catch (Exception exception) {
 
