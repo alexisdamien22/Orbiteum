@@ -125,7 +125,7 @@ jobs:
         run: |
           cd java-manager
 
-          mvn exec:java \
+          mvn -q exec:java \
             -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
             > /tmp/manager.log 2>&1 &
 

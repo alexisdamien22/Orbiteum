@@ -58,7 +58,7 @@ $hostId = (int) $pdo->query(
 
 $configuration = json_encode([
     'url' =>
-        'https://www.google.com/robots.txt',
+        'https://httpbin.org/robots.txt',
 
     'destination' =>
         'downloads/robots.txt'
@@ -100,7 +100,9 @@ for ($i = 0; $i < 60; $i++) {
     $statement =
         $pdo->prepare(
             "
-            SELECT status
+            SELECT
+                status,
+                error_message
             FROM installation_jobs
             WHERE id = :id
             "
@@ -110,10 +112,33 @@ for ($i = 0; $i < 60; $i++) {
         'id' => $jobId
     ]);
 
-    $status =
-        $statement->fetchColumn();
+    $row =
+        $statement->fetch(
+            PDO::FETCH_ASSOC
+        );
 
-    echo "Status: $status\n";
+    $status =
+        $row['status'];
+
+    $error =
+        $row['error_message'];
+
+    echo "Status: $status";
+
+    if (!empty($error)) {
+
+        echo " | Error: $error";
+    }
+
+    echo "\n";
+
+    if ($status === 'failed') {
+
+        throw new RuntimeException(
+            'Job failed: '
+            . $error
+        );
+    }
 
     if ($status === 'completed') {
 
