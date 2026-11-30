@@ -1,6 +1,7 @@
 package com.alexisdamien22.servermanager;
 
 import com.alexisdamien22.servermanager.agent.AgentInfo;
+import com.alexisdamien22.servermanager.agent.AgentJobService;
 import com.alexisdamien22.servermanager.agent.AgentRegistrationService;
 import com.alexisdamien22.servermanager.application.ApplicationManager;
 import com.alexisdamien22.servermanager.config.ApplicationConfig;
@@ -64,6 +65,14 @@ public class Main {
                 );
 
             heartbeatService.start();
+
+            AgentJobService jobService =
+            new AgentJobService(
+                    config
+                            .getApi()
+                            .getUrl(),
+                    agentInfo
+            );
 
         } catch (Exception exception) {
 
