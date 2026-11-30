@@ -3,6 +3,7 @@ package com.alexisdamien22.servermanager;
 import com.alexisdamien22.servermanager.agent.AgentInfo;
 import com.alexisdamien22.servermanager.agent.AgentJobService;
 import com.alexisdamien22.servermanager.agent.AgentRegistrationService;
+import com.alexisdamien22.servermanager.agent.JobExecutionService;
 import com.alexisdamien22.servermanager.agent.JobInfo;
 import com.alexisdamien22.servermanager.application.ApplicationManager;
 import com.alexisdamien22.servermanager.config.ApplicationConfig;
@@ -81,9 +82,20 @@ public class Main {
 
                 if (job.isPresent()) {
 
+                    JobInfo claimedJob =
+                            job.get();
+
                     System.out.println(
                         "Claimed job "
-                        + job.get().getId()
+                        + claimedJob.getId()
+                    );
+
+                    JobExecutionService
+                        executionService =
+                        new JobExecutionService();
+
+                    executionService.execute(
+                        claimedJob
                     );
 
                 } else {
