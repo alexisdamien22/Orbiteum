@@ -12,18 +12,22 @@ public class JobInfo {
 
     private final String status;
 
+    private final String configuration;
+
     public JobInfo(
-            long id,
-            Long hostId,
-            Long serverId,
-            String installationType,
-            String status) {
+        long id,
+        Long hostId,
+        Long serverId,
+        String installationType,
+        String status,
+        String configuration) {
 
         this.id = id;
         this.hostId = hostId;
         this.serverId = serverId;
         this.installationType = installationType;
         this.status = status;
+        this.configuration = configuration;
     }
 
     public long getId() {
@@ -44,5 +48,9 @@ public class JobInfo {
 
     public String getStatus() {
         return status;
+    }
+
+    public String getConfiguration() {
+        return configuration;
     }
 }
