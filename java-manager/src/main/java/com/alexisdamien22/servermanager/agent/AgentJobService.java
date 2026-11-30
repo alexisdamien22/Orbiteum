@@ -1,9 +1,16 @@
 package com.alexisdamien22.servermanager.agent;
 
+import com.alexisdamien22.servermanager.util.JsonUtils;
+
 import java.io.IOException;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.nio.charset.StandardCharsets;
+
+import java.net.URI;
+
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+
+import java.util.Optional;
 
 public class AgentJobService {
 
@@ -11,55 +18,255 @@ public class AgentJobService {
 
     private final AgentInfo agentInfo;
 
+    private final HttpClient client;
+
     public AgentJobService(
             String apiUrl,
             AgentInfo agentInfo) {
 
         this.apiUrl = apiUrl;
         this.agentInfo = agentInfo;
+
+        this.client =
+                HttpClient
+                        .newHttpClient();
     }
 
-    public String claimJob()
-            throws IOException {
+    public Optional<JobInfo> claimJob()
+            throws IOException,
+                   InterruptedException {
 
-        URL url =
-                new URL(
-                        apiUrl
-                        + "/api/agents/jobs/claim"
+        HttpRequest request =
+                HttpRequest
+                        .newBuilder()
+                        .uri(
+                                URI.create(
+                                        apiUrl
+                                        + "/api/agents/jobs/claim"
+                                )
+                        )
+                        .header(
+                                "Authorization",
+                                "Bearer "
+                                + agentInfo.getToken()
+                        )
+                        .POST(
+                                HttpRequest
+                                        .BodyPublishers
+                                        .noBody()
+                        )
+                        .build();
+
+        HttpResponse<String> response =
+                client.send(
+                        request,
+                        HttpResponse
+                                .BodyHandlers
+                                .ofString()
                 );
 
-        HttpURLConnection connection =
-                (HttpURLConnection)
-                        url.openConnection();
-
-        connection.setRequestMethod(
-                "POST"
-        );
-
-        connection.setDoOutput(
-                true
-        );
-
-        connection.setRequestProperty(
-                "Authorization",
-                "Bearer "
-                + agentInfo.getToken()
-        );
-
-        if (connection.getResponseCode()
-                != 200) {
+        if (
+                response.statusCode()
+                != 200
+        ) {
 
             throw new IOException(
                     "Job claim failed: "
-                    + connection.getResponseCode()
+                    + response.statusCode()
             );
         }
 
-        return new String(
-                connection
-                        .getInputStream()
-                        .readAllBytes(),
-                StandardCharsets.UTF_8
+        String body =
+                response.body();
+
+        if (
+                JsonUtils.containsNull(
+                        body,
+                        "job"
+                )
+        ) {
+
+            return Optional.empty();
+        }
+
+        long id =
+                JsonUtils.extractLong(
+                        body,
+                        "id"
+                );
+
+        String status =
+                JsonUtils.extractString(
+                        body,
+                        "status"
+                );
+
+        String installationType =
+                JsonUtils.extractString(
+                        body,
+                        "installation_type"
+                );
+
+        JobInfo job =
+                new JobInfo(
+                        id,
+                        null,
+                        null,
+                        installationType,
+                        status
+                );
+
+        return Optional.of(
+                job
         );
     }
+
+    public void startJob(
+        long jobId)
+        throws IOException,
+            InterruptedException {
+
+        HttpRequest request =
+        HttpRequest
+            .newBuilder()
+            .uri(
+                URI.create(
+                    apiUrl
+                        + "/api/jobs/"
+                        + jobId
+                        + "/start"
+                        )
+                    )
+                    .POST(
+                        HttpRequest
+                            .BodyPublishers
+                            .noBody()
+                    )
+                    .build();
+
+        HttpResponse<String> response =
+            client.send(
+                request,
+                HttpResponse
+                    .BodyHandlers
+                    .ofString()
+            );
+
+        if (
+            response.statusCode()
+            != 200
+        ) {
+
+            throw new IOException(
+                "Failed to start job "
+                + jobId
+            );
+        }
+    }
+
+	public void completeJob(
+        long jobId)
+        throws IOException,
+            InterruptedException {
+
+		HttpRequest request =
+			HttpRequest
+				.newBuilder()
+				.uri(
+					URI.create(
+						apiUrl
+						+ "/api/jobs/"
+						+ jobId
+						+ "/complete"
+					)
+				)
+				.POST(
+					HttpRequest
+						.BodyPublishers
+						.noBody()
+				)
+				.build();
+
+		HttpResponse<String> response =
+			client.send(
+				request,
+				HttpResponse
+					.BodyHandlers
+					.ofString()
+			);
+
+		if (
+			response.statusCode()
+			!= 200
+		) {
+
+			throw new IOException(
+				"Failed to complete job "
+				+ jobId
+			);
+		}
+	}
+
+	public void failJob(
+        long jobId,
+        String error)
+        throws IOException,
+            InterruptedException {
+
+		String payload =
+			"""
+			{
+				"error":"%s"
+			}
+				"""
+			.formatted(
+				error.replace(
+					"\"",
+					"'"
+					)
+			);
+
+		HttpRequest request =
+			HttpRequest
+				.newBuilder()
+				.uri(
+					URI.create(
+						apiUrl
+						+ "/api/jobs/"
+						+ jobId
+						+ "/fail"
+					)
+				)
+				.header(
+					"Content-Type",
+					"application/json"
+				)
+				.POST(
+					HttpRequest
+						.BodyPublishers
+						.ofString(
+							payload
+						)
+				)
+				.build();
+
+		HttpResponse<String> response =
+			client.send(
+				request,
+				HttpResponse
+					.BodyHandlers
+					.ofString()
+			);
+
+		if (
+			response.statusCode()
+			!= 200
+		) {
+
+			throw new IOException(
+				"Failed to fail job "
+				+ jobId
+			);
+		}
+	}
 }

@@ -1,19 +1,23 @@
 package com.alexisdamien22.servermanager.agent;
 
+import com.alexisdamien22.servermanager.util.JsonUtils;
+
 import java.io.IOException;
 
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.net.URI;
 
-import java.nio.charset.StandardCharsets;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 
-public class AgentRegistrationService implements AgentClient {
+public class AgentRegistrationService
+        implements AgentClient {
 
     private final String apiUrl;
 
     private final String agentName;
+
+    private final HttpClient client;
 
     public AgentRegistrationService(
             String apiUrl,
@@ -21,79 +25,80 @@ public class AgentRegistrationService implements AgentClient {
 
         this.apiUrl = apiUrl;
         this.agentName = agentName;
+
+        this.client =
+                HttpClient
+                        .newHttpClient();
     }
 
     public AgentInfo register()
-            throws IOException {
-
-        URL url =
-                new URL(
-                        apiUrl
-                        + "/api/agents/register"
-                );
-
-        HttpURLConnection connection =
-                (HttpURLConnection)
-                        url.openConnection();
-
-        connection.setRequestMethod(
-                "POST"
-        );
-
-        connection.setDoOutput(
-                true
-        );
-
-        connection.setRequestProperty(
-                "Content-Type",
-                "application/json"
-        );
+            throws IOException,
+                   InterruptedException {
 
         String payload =
                 """
                 {
                     "name":"%s",
-                    "version":"0.3.0"
+                    "version":"0.4.0"
                 }
                 """
                 .formatted(
                         agentName
                 );
 
-        connection
-                .getOutputStream()
-                .write(
-                        payload.getBytes(
-                                StandardCharsets.UTF_8
+        HttpRequest request =
+                HttpRequest
+                        .newBuilder()
+                        .uri(
+                                URI.create(
+                                        apiUrl
+                                        + "/api/agents/register"
+                                )
                         )
+                        .header(
+                                "Content-Type",
+                                "application/json"
+                        )
+                        .POST(
+                                HttpRequest
+                                        .BodyPublishers
+                                        .ofString(
+                                                payload
+                                        )
+                        )
+                        .build();
+
+        HttpResponse<String> response =
+                client.send(
+                        request,
+                        HttpResponse
+                                .BodyHandlers
+                                .ofString()
                 );
 
-        if (connection.getResponseCode()
-                != 200) {
+        if (
+                response.statusCode()
+                != 200
+        ) {
 
             throw new IOException(
                     "Registration failed: "
-                    + connection.getResponseCode()
+                    + response.statusCode()
             );
         }
 
-        String response =
-                new String(
-                        connection
-                                .getInputStream()
-                                .readAllBytes(),
-                        StandardCharsets.UTF_8
-                );
+        String body =
+                response.body();
 
         long agentId =
-                extractLong(
-                        response,
+                JsonUtils.extractLong(
+                        body,
                         "agentId"
                 );
 
         String token =
-                extractString(
-                        response,
+                JsonUtils.extractString(
+                        body,
                         "token"
                 );
 
@@ -103,87 +108,50 @@ public class AgentRegistrationService implements AgentClient {
         );
     }
 
+    @Override
     public void heartbeat(
-        AgentInfo agentInfo)
-        throws IOException {
+            AgentInfo agentInfo)
+            throws IOException,
+                   InterruptedException {
 
-        URL url =
-            new URL(
-                apiUrl
-                + "/api/agents/heartbeat"
-            );
+        HttpRequest request =
+                HttpRequest
+                        .newBuilder()
+                        .uri(
+                                URI.create(
+                                        apiUrl
+                                        + "/api/agents/heartbeat"
+                                )
+                        )
+                        .header(
+                                "Authorization",
+                                "Bearer "
+                                + agentInfo.getToken()
+                        )
+                        .POST(
+                                HttpRequest
+                                        .BodyPublishers
+                                        .noBody()
+                        )
+                        .build();
 
-        HttpURLConnection connection =
-            (HttpURLConnection)
-                url.openConnection();
+        HttpResponse<String> response =
+                client.send(
+                        request,
+                        HttpResponse
+                                .BodyHandlers
+                                .ofString()
+                );
 
-        connection.setRequestMethod(
-            "POST"
-        );
-
-        connection.setDoOutput(
-            true
-        );
-
-        connection.setRequestProperty(
-            "Authorization",
-            "Bearer "
-            + agentInfo.getToken()
-        );
-
-        int responseCode =
-            connection.getResponseCode();
-
-        if (responseCode != 200) {
+        if (
+                response.statusCode()
+                != 200
+        ) {
 
             throw new IOException(
-                "Heartbeat failed: "
-                + responseCode
+                    "Heartbeat failed: "
+                    + response.statusCode()
             );
         }
-
-        connection
-            .getInputStream()
-            .close();
-    }
-
-    private long extractLong(
-        String json,
-        String key) {
-
-        Pattern pattern = Pattern.compile(
-            "\"" + Pattern.quote(key)
-            + "\"\\s*:\\s*([0-9]+)"
-        );
-
-        Matcher matcher = pattern.matcher(json);
-
-        if (!matcher.find()) {
-            throw new IllegalArgumentException(
-                "Missing or invalid JSON field: " + key
-            );
-        }
-
-        return Long.parseLong(matcher.group(1));
-    }
-
-    private String extractString(
-        String json,
-        String key) {
-
-        Pattern pattern = Pattern.compile(
-            "\"" + Pattern.quote(key)
-            + "\"\\s*:\\s*\"([^\"]*)\""
-        );
-
-        Matcher matcher = pattern.matcher(json);
-
-        if (!matcher.find()) {
-            throw new IllegalArgumentException(
-                "Missing JSON field: " + key
-            );
-        }
-
-        return matcher.group(1);
     }
 }
