@@ -70,6 +70,12 @@ class JobsController
 
             $job['status'] = 'queued';
 
+            $job['configuration'] =
+                json_decode(
+                    $job['configuration'],
+                    true
+                );
+
             echo json_encode([
                 'job' => $job
             ]);
