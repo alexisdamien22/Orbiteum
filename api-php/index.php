@@ -8,6 +8,7 @@ require_once __DIR__ . '/Controllers/ServersController.php';
 require_once __DIR__ . '/Controllers/HostsController.php';
 require_once __DIR__ . '/Controllers/GamesController.php';
 require_once __DIR__ . '/Controllers/ConfigsController.php';
+require_once __DIR__ . '/Controllers/JobsController.php';
 
 $router = new Router();
 
@@ -34,6 +35,9 @@ $router->get('/api/games', [GamesController::class, 'list']);
 // CONSOLE
 $router->get('/api/servers/:id/console', [ServersController::class, 'getConsole']);
 $router->post('/api/servers/:id/console', [ServersController::class, 'sendConsoleCommand']);
+
+// JOB ROUTES
+$router->post('/api/agents/jobs/claim',[JobsController::class, 'claim']);
 
 // CONFIG FILES
 $router->get('/api/servers/:id/configs', [ConfigsController::class, 'list']);
