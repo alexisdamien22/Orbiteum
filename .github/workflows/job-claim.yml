@@ -82,11 +82,11 @@ jobs:
         run: |
           HOST_ID=$(
             PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
               -h "$DB_HOST" \
               -p "$DB_PORT" \
               -U "$DB_USER" \
               -d "$DB_NAME" \
-              -At \
               -c "
               INSERT INTO hosts
               (
@@ -106,17 +106,21 @@ jobs:
               "
           )
 
-          echo "HOST_ID=$HOST_ID" >> $GITHUB_ENV
+          HOST_ID=$(echo "$HOST_ID" | tr -d '[:space:]')
+
+          echo "HOST_ID=$HOST_ID" >> "$GITHUB_ENV"
+
+          echo "Created host: $HOST_ID"
 
       - name: Insert Test Job
         run: |
           JOB_ID=$(
             PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
               -h "$DB_HOST" \
               -p "$DB_PORT" \
               -U "$DB_USER" \
               -d "$DB_NAME" \
-              -At \
               -c "
               INSERT INTO installation_jobs
               (
@@ -134,7 +138,11 @@ jobs:
               "
           )
 
-          echo "JOB_ID=$JOB_ID" >> $GITHUB_ENV
+          JOB_ID=$(echo "$JOB_ID" | tr -d '[:space:]')
+
+          echo "JOB_ID=$JOB_ID" >> "$GITHUB_ENV"
+
+          echo "Created job: $JOB_ID"
 
       - name: Start PHP API
         run: |
@@ -156,11 +164,12 @@ jobs:
             fi
 
             sleep 1
-
           done
 
-          echo "API did not start"
+          echo "API failed to start"
+
           cat /tmp/api.log
+
           exit 1
 
       - name: Claim Job
@@ -174,24 +183,26 @@ jobs:
           echo "$RESPONSE"
 
           echo "$RESPONSE" | grep '"job"'
-          echo "$RESPONSE" | grep '"id"'
+          echo "$RESPONSE" | grep "\"id\":$JOB_ID"
           echo "$RESPONSE" | grep '"queued"'
 
       - name: Verify Job Status
         run: |
           STATUS=$(
             PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
               -h "$DB_HOST" \
               -p "$DB_PORT" \
               -U "$DB_USER" \
               -d "$DB_NAME" \
-              -At \
               -c "
               SELECT status
               FROM installation_jobs
               WHERE id = $JOB_ID
               "
           )
+
+          STATUS=$(echo "$STATUS" | tr -d '[:space:]')
 
           echo "Status: $STATUS"
 
@@ -201,11 +212,11 @@ jobs:
         run: |
           STARTED_AT=$(
             PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
               -h "$DB_HOST" \
               -p "$DB_PORT" \
               -U "$DB_USER" \
               -d "$DB_NAME" \
-              -At \
               -c "
               SELECT started_at
               FROM installation_jobs
@@ -213,7 +224,9 @@ jobs:
               "
           )
 
-          echo "Started at: $STARTED_AT"
+          STARTED_AT=$(echo "$STARTED_AT" | xargs)
+
+          echo "Started At: $STARTED_AT"
 
           test -n "$STARTED_AT"
 
