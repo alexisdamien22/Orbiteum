@@ -78,6 +78,11 @@ public class AgentJobService {
 
         String body =
             response.body();
+		
+		System.out.println(
+			"Claim response: "
+			+ body
+		);
 
         if (
             JsonUtils.containsNull(
