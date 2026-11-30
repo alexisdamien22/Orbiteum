@@ -4,10 +4,11 @@ import com.alexisdamien22.servermanager.util.JsonUtils;
 
 import java.io.IOException;
 
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.net.URI;
 
-import java.nio.charset.StandardCharsets;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 
 import java.util.Optional;
 
@@ -17,63 +18,70 @@ public class AgentJobService {
 
     private final AgentInfo agentInfo;
 
+    private final HttpClient client;
+
     public AgentJobService(
             String apiUrl,
             AgentInfo agentInfo) {
 
         this.apiUrl = apiUrl;
         this.agentInfo = agentInfo;
+
+        this.client =
+                HttpClient
+                        .newHttpClient();
     }
 
     public Optional<JobInfo> claimJob()
-            throws IOException {
+            throws IOException,
+                   InterruptedException {
 
-        URL url =
-                new URL(
-                        apiUrl
-                        + "/api/agents/jobs/claim"
-                );
+        HttpRequest request =
+                HttpRequest
+                        .newBuilder()
+                        .uri(
+                                URI.create(
+                                        apiUrl
+                                        + "/api/agents/jobs/claim"
+                                )
+                        )
+                        .header(
+                                "Authorization",
+                                "Bearer "
+                                + agentInfo.getToken()
+                        )
+                        .POST(
+                                HttpRequest
+                                        .BodyPublishers
+                                        .noBody()
+                        )
+                        .build();
 
-        HttpURLConnection connection =
-                (HttpURLConnection)
-                        url.openConnection();
-
-        connection.setRequestMethod(
-                "POST"
-        );
-
-        connection.setDoOutput(
-                true
-        );
-
-        connection.setRequestProperty(
-                "Authorization",
-                "Bearer "
-                + agentInfo.getToken()
-        );
-
-        int responseCode =
-                connection.getResponseCode();
-
-        if (responseCode != 200) {
-
-            throw new IOException(
-                    "Job claim failed: "
-                    + responseCode
-            );
-        }
-
-        String response =
-                new String(
-                        connection
-                                .getInputStream()
-                                .readAllBytes(),
-                        StandardCharsets.UTF_8
+        HttpResponse<String> response =
+                client.send(
+                        request,
+                        HttpResponse
+                                .BodyHandlers
+                                .ofString()
                 );
 
         if (
+                response.statusCode()
+                != 200
+        ) {
+
+            throw new IOException(
+                    "Job claim failed: "
+                    + response.statusCode()
+            );
+        }
+
+        String body =
+                response.body();
+
+        if (
                 JsonUtils.containsNull(
-                        response,
+                        body,
                         "job"
                 )
         ) {
@@ -83,19 +91,19 @@ public class AgentJobService {
 
         long id =
                 JsonUtils.extractLong(
-                        response,
+                        body,
                         "id"
                 );
 
         String status =
                 JsonUtils.extractString(
-                        response,
+                        body,
                         "status"
                 );
 
         String installationType =
                 JsonUtils.extractString(
-                        response,
+                        body,
                         "installation_type"
                 );
 
