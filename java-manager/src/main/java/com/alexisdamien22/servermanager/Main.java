@@ -92,7 +92,9 @@ public class Main {
 
                     JobExecutionService
                         executionService =
-                        new JobExecutionService();
+                        new JobExecutionService(
+                            jobService
+                        );
 
                     executionService.execute(
                         claimedJob

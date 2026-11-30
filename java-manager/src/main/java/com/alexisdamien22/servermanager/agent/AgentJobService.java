@@ -120,4 +120,90 @@ public class AgentJobService {
                 job
         );
     }
+
+    public void startJob(
+        long jobId)
+        throws IOException,
+            InterruptedException {
+
+        HttpRequest request =
+        HttpRequest
+            .newBuilder()
+            .uri(
+                URI.create(
+                    apiUrl
+                        + "/api/jobs/"
+                        + jobId
+                        + "/start"
+                        )
+                    )
+                    .POST(
+                        HttpRequest
+                            .BodyPublishers
+                            .noBody()
+                    )
+                    .build();
+
+        HttpResponse<String> response =
+            client.send(
+                request,
+                HttpResponse
+                    .BodyHandlers
+                    .ofString()
+            );
+
+        if (
+            response.statusCode()
+            != 200
+        ) {
+
+            throw new IOException(
+                "Failed to start job "
+                + jobId
+            );
+        }
+    }
+
+	public void completeJob(
+        long jobId)
+        throws IOException,
+            InterruptedException {
+
+		HttpRequest request =
+			HttpRequest
+				.newBuilder()
+				.uri(
+					URI.create(
+						apiUrl
+						+ "/api/jobs/"
+						+ jobId
+						+ "/complete"
+					)
+				)
+				.POST(
+					HttpRequest
+						.BodyPublishers
+						.noBody()
+				)
+				.build();
+
+		HttpResponse<String> response =
+			client.send(
+				request,
+				HttpResponse
+					.BodyHandlers
+					.ofString()
+			);
+
+		if (
+			response.statusCode()
+			!= 200
+		) {
+
+			throw new IOException(
+				"Failed to complete job "
+				+ jobId
+			);
+		}
+	}
 }
