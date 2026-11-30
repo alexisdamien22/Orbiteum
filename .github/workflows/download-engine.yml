@@ -1,4 +1,4 @@
-name: Job Polling Tests
+name: Download Engine Integration Tests
 
 on:
   workflow_dispatch:
@@ -6,21 +6,21 @@ on:
   push:
     branches:
       - main
-      - feature/job-polling
+      - feature/download-engine
 
     paths:
       - 'api-php/**'
       - 'java-manager/**'
       - 'database/**'
       - 'tests/**'
-      - '.github/workflows/job-polling.yml'
+      - '.github/workflows/download-engine.yml'
 
 permissions:
   contents: read
 
 jobs:
 
-  polling:
+  download-engine:
 
     runs-on: ubuntu-latest
 
@@ -69,9 +69,10 @@ jobs:
           java-version: '21'
 
       - name: Composer Install
-        run: composer install --no-interaction --prefer-dist
+        run: |
+          composer install --no-interaction --prefer-dist
 
-      - name: Create Environment
+      - name: Create Environment File
         run: |
           printf "DB_HOST=%s\nDB_PORT=%s\nDB_NAME=%s\nDB_USER=%s\nDB_PASS=%s\n" \
             "$DB_HOST" "$DB_PORT" "$DB_NAME" "$DB_USER" "$DB_PASS" > .env
@@ -106,9 +107,10 @@ jobs:
             fi
 
             sleep 1
+
           done
 
-          echo "API failed to start"
+          echo "API startup failed"
 
           cat /tmp/api.log
 
@@ -141,19 +143,16 @@ jobs:
             fi
 
             sleep 1
+
           done
 
-          echo "Manager failed to start"
+          echo "Manager startup failed"
 
           cat /tmp/manager.log
 
           exit 1
 
-      - name: Run Polling Integration Test
-        run: |
-          php tests/polling-integration.php
-
-      - name: Verify Agent Registered
+      - name: Verify Agent Registration
         run: |
           COUNT=$(
             PGPASSWORD="$DB_PASS" psql \
@@ -171,7 +170,73 @@ jobs:
 
           COUNT=$(echo "$COUNT" | tr -d '[:space:]')
 
+          echo "Registered agents: $COUNT"
+
           test "$COUNT" -ge 1
+
+      - name: Run Download Integration Test
+        run: |
+          php tests/download-integration.php
+
+      - name: Verify Downloaded File Exists
+        run: |
+          FILE=$(find . -name robots.txt | head -n 1)
+
+          echo "Downloaded file: $FILE"
+
+          test -n "$FILE"
+
+      - name: Verify Downloaded File Content
+        run: |
+          FILE=$(find . -name robots.txt | head -n 1)
+
+          grep "User-agent" "$FILE"
+
+      - name: Verify Completed Jobs
+        run: |
+          COMPLETED=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
+              -h "$DB_HOST" \
+              -p "$DB_PORT" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "
+              SELECT COUNT(*)
+              FROM installation_jobs
+              WHERE status = 'completed'
+              "
+          )
+
+          COMPLETED=$(echo "$COMPLETED" | tr -d '[:space:]')
+
+          echo "Completed jobs: $COMPLETED"
+
+          test "$COMPLETED" -ge 1
+
+      - name: Verify completed_at
+        run: |
+          COMPLETED_AT=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
+              -h "$DB_HOST" \
+              -p "$DB_PORT" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "
+              SELECT completed_at
+              FROM installation_jobs
+              WHERE status = 'completed'
+              ORDER BY id DESC
+              LIMIT 1
+              "
+          )
+
+          COMPLETED_AT=$(echo "$COMPLETED_AT" | xargs)
+
+          echo "completed_at=$COMPLETED_AT"
+
+          test -n "$COMPLETED_AT"
 
       - name: Show API Logs
         if: always()
