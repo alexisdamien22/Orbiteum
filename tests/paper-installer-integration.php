@@ -101,7 +101,7 @@ echo "Created software $softwareId\n";
 
 $profileConfiguration = json_encode([
     'minecraftVersion' => '1.21.10',
-    'build' => 'latest',
+    'build' => '130',
     'installPath' => 'servers/paper-test'
 ]);
 
