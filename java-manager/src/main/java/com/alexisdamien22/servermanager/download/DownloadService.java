@@ -10,6 +10,7 @@ import java.net.http.HttpResponse;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 public class DownloadService {
 
@@ -18,60 +19,57 @@ public class DownloadService {
     public DownloadService() {
 
         this.client =
-            HttpClient
-                .newBuilder()
-                .followRedirects(
-                    HttpClient.Redirect.NORMAL
-                )
-                    .build();
+                HttpClient.newHttpClient();
     }
 
     public void download(
-        String url,
-        Path destination)
-        throws IOException,
-            InterruptedException {
+            String url,
+            Path destination)
+            throws IOException,
+                   InterruptedException {
 
         Files.createDirectories(
-            destination.getParent()
+                destination.getParent()
         );
 
         HttpRequest request =
-            HttpRequest
-                .newBuilder()
-                .uri(
-                    URI.create(
-                        url
-                    )
-                )
-                .GET()
-                .build();
+                HttpRequest.newBuilder()
+                        .uri(
+                                URI.create(
+                                        url
+                                )
+                        )
+                        .header(
+                                "User-Agent",
+                                "ServerManager/0.6.0"
+                        )
+                        .GET()
+                        .build();
 
-        HttpResponse<Path> response =
-            client.send(
-                request,
-                HttpResponse
-                    .BodyHandlers
-                    .ofFile(
-                        destination
-                    )
-            );
+        HttpResponse<java.io.InputStream>
+                response =
+                client.send(
+                        request,
+                        HttpResponse.BodyHandlers.ofInputStream()
+                );
 
         if (
-            response.statusCode()
-            < 200
-            || response.statusCode()
-            >= 300
+                response.statusCode()
+                < 200
+                || response.statusCode()
+                >= 300
         ) {
 
-            Files.deleteIfExists(
-                destination
-            );
-
             throw new IOException(
-                "Download failed: "
-                + response.statusCode()
+                    "Download failed: HTTP "
+                    + response.statusCode()
             );
         }
+
+        Files.copy(
+                response.body(),
+                destination,
+                StandardCopyOption.REPLACE_EXISTING
+        );
     }
 }

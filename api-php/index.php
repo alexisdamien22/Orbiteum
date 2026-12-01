@@ -9,6 +9,7 @@ require_once __DIR__ . '/Controllers/HostsController.php';
 require_once __DIR__ . '/Controllers/GamesController.php';
 require_once __DIR__ . '/Controllers/ConfigsController.php';
 require_once __DIR__ . '/Controllers/JobsController.php';
+require_once __DIR__ . '/Controllers/ProfilesController.php';
 
 $router = new Router();
 
@@ -41,6 +42,9 @@ $router->post('/api/agents/jobs/claim',[JobsController::class, 'claim']);
 $router->post('/api/jobs/:id/start',[JobsController::class, 'start']);
 $router->post('/api/jobs/:id/complete',[JobsController::class, 'complete']);
 $router->post('/api/jobs/:id/fail',[JobsController::class, 'fail']);
+
+// PROFILE ROUTES
+$router->get('/api/profiles/:id',[ProfilesController::class, 'get']);
 
 // CONFIG FILES
 $router->get('/api/servers/:id/configs', [ConfigsController::class, 'list']);
