@@ -8,7 +8,9 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -71,8 +73,8 @@ public class PaperApiClient {
 				"/projects/paper"
 			);
 
-		List<PaperVersion> versions =
-			new ArrayList<>();
+		Set<String> uniqueVersions =
+        	new LinkedHashSet<>();
 
 		Pattern pattern =
 			Pattern.compile(
@@ -86,9 +88,22 @@ public class PaperApiClient {
 
 		while (matcher.find()) {
 
+			uniqueVersions.add(
+				matcher.group(1)
+			);
+		}
+
+		List<PaperVersion> versions =
+			new ArrayList<>();
+
+		for (
+			String version
+			: uniqueVersions
+		) {
+
 			versions.add(
 				new PaperVersion(
-					matcher.group(1)
+					version
 				)
 			);
 		}
