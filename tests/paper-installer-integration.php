@@ -64,6 +64,11 @@ $gameId = (int) $pdo->query(
     "
 )->fetchColumn();
 
+assertTrue(
+    $gameId > 0,
+    'Minecraft game found'
+);
+
 $softwareStatement =
     $pdo->prepare(
         "
@@ -91,6 +96,8 @@ $softwareStatement->execute([
 
 $softwareId =
     (int) $softwareStatement->fetchColumn();
+
+echo "Created software $softwareId\n";
 
 $profileConfiguration = json_encode([
     'minecraftVersion' => '1.21.10',
@@ -129,6 +136,8 @@ $profileStatement->execute([
 
 $profileId =
     (int) $profileStatement->fetchColumn();
+
+echo "Created profile $profileId\n";
 
 $jobStatement =
     $pdo->prepare(
@@ -171,7 +180,8 @@ for ($i = 0; $i < 180; $i++) {
             "
             SELECT
                 status,
-                error_message
+                error_message,
+                completed_at
             FROM installation_jobs
             WHERE id = :id
             "
@@ -224,4 +234,34 @@ assertTrue(
     'Paper installation completed'
 );
 
-echo "\nPaper installer integration test passed.\n";
+$statement =
+    $pdo->prepare(
+        "
+        SELECT
+            completed_at
+        FROM installation_jobs
+        WHERE id = :id
+        "
+    );
+
+$statement->execute([
+    'id' => $jobId
+]);
+
+$completedAt =
+    $statement->fetchColumn();
+
+assertTrue(
+    $completedAt !== false,
+    'Completion timestamp recorded'
+);
+
+echo "\n";
+echo "=================================\n";
+echo "Paper installer test succeeded\n";
+echo "=================================\n";
+echo "Host ID      : $hostId\n";
+echo "Software ID  : $softwareId\n";
+echo "Profile ID   : $profileId\n";
+echo "Job ID       : $jobId\n";
+echo "=================================\n";

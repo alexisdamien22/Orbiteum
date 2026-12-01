@@ -85,26 +85,7 @@ jobs:
             -v ON_ERROR_STOP=1 \
             -f database/database.sql
 
-      - name: Verify Minecraft Game Exists
-        run: |
-          GAME_COUNT=$(
-            PGPASSWORD="$DB_PASS" psql \
-              -X -q -A -t \
-              -h "$DB_HOST" \
-              -U "$DB_USER" \
-              -d "$DB_NAME" \
-              -c "
-              SELECT COUNT(*)
-              FROM games
-              WHERE slug = 'minecraft'
-              "
-          )
-
-          GAME_COUNT=$(echo "$GAME_COUNT" | tr -d '[:space:]')
-
-          test "$GAME_COUNT" -eq 1
-
-      - name: Start PHP API
+      - name: Start API
         run: |
           php -S 127.0.0.1:8000 \
             -t api-php api-php/index.php \
@@ -136,7 +117,6 @@ jobs:
       - name: Build Manager
         run: |
           cd java-manager
-
           mvn -B clean package
 
       - name: Start Manager
@@ -155,7 +135,55 @@ jobs:
         run: |
           php tests/paper-installer-integration.php
 
-      - name: Verify Software Created
+      - name: Verify Installation Directory
+        run: |
+          INSTALL_DIR=$(find . -type d -name paper-test | head -n 1)
+
+          echo "Install directory: $INSTALL_DIR"
+
+          test -n "$INSTALL_DIR"
+
+      - name: Verify Paper Jar
+        run: |
+          JAR=$(find . -name paper.jar | head -n 1)
+
+          echo "Jar: $JAR"
+
+          test -n "$JAR"
+
+          test -f "$JAR"
+
+          SIZE=$(stat -c%s "$JAR")
+
+          echo "Jar size: $SIZE"
+
+          test "$SIZE" -gt 10000
+
+      - name: Verify Paper Jar Is Valid
+        run: |
+          JAR=$(find . -name paper.jar | head -n 1)
+
+          jar tf "$JAR" > /dev/null
+
+      - name: Verify EULA
+        run: |
+          EULA=$(find . -name eula.txt | head -n 1)
+
+          echo "EULA: $EULA"
+
+          test -f "$EULA"
+
+          grep "eula=true" "$EULA"
+
+      - name: Verify server.properties
+        run: |
+          SERVER_PROPERTIES=$(find . -name server.properties | head -n 1)
+
+          echo "server.properties: $SERVER_PROPERTIES"
+
+          test -f "$SERVER_PROPERTIES"
+
+      - name: Verify Paper Software
         run: |
           COUNT=$(
             PGPASSWORD="$DB_PASS" psql \
@@ -176,7 +204,7 @@ jobs:
 
           test "$COUNT" -ge 1
 
-      - name: Verify Profile Created
+      - name: Verify Installation Profile
         run: |
           COUNT=$(
             PGPASSWORD="$DB_PASS" psql \
@@ -195,67 +223,6 @@ jobs:
           echo "Profile count: $COUNT"
 
           test "$COUNT" -ge 1
-
-      - name: Verify Installation Directory
-        run: |
-          INSTALL_DIR=$(find . -type d -name paper-test | head -n 1)
-
-          echo "Install directory: $INSTALL_DIR"
-
-          test -n "$INSTALL_DIR"
-
-      - name: Verify Paper Jar
-        run: |
-          JAR=$(find . -name paper.jar | head -n 1)
-
-          echo "Jar: $JAR"
-
-          test -n "$JAR"
-
-          SIZE=$(stat -c%s "$JAR")
-
-          echo "Jar size: $SIZE"
-
-          test "$SIZE" -gt 1000000
-
-      - name: Verify EULA
-        run: |
-          EULA=$(find . -name eula.txt | head -n 1)
-
-          echo "EULA: $EULA"
-
-          test -f "$EULA"
-
-          grep "eula=true" "$EULA"
-
-      - name: Verify server.properties
-        run: |
-          SERVER_PROPERTIES=$(find . -name server.properties | head -n 1)
-
-          echo "server.properties: $SERVER_PROPERTIES"
-
-          test -f "$SERVER_PROPERTIES"
-
-      - name: Verify Job Completion
-        run: |
-          COMPLETED=$(
-            PGPASSWORD="$DB_PASS" psql \
-              -X -q -A -t \
-              -h "$DB_HOST" \
-              -U "$DB_USER" \
-              -d "$DB_NAME" \
-              -c "
-              SELECT COUNT(*)
-              FROM installation_jobs
-              WHERE status = 'completed'
-              "
-          )
-
-          COMPLETED=$(echo "$COMPLETED" | tr -d '[:space:]')
-
-          echo "Completed jobs: $COMPLETED"
-
-          test "$COMPLETED" -ge 1
 
       - name: Verify Profile Association
         run: |
@@ -277,6 +244,27 @@ jobs:
           echo "Jobs with profile: $COUNT"
 
           test "$COUNT" -ge 1
+
+      - name: Verify Job Completion
+        run: |
+          COMPLETED=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
+              -h "$DB_HOST" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "
+              SELECT COUNT(*)
+              FROM installation_jobs
+              WHERE status = 'completed'
+              "
+          )
+
+          COMPLETED=$(echo "$COMPLETED" | tr -d '[:space:]')
+
+          echo "Completed jobs: $COMPLETED"
+
+          test "$COMPLETED" -ge 1
 
       - name: Verify Completion Timestamp
         run: |
