@@ -7,7 +7,8 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,113 +25,180 @@ public class PaperApiClient {
                 HttpClient.newHttpClient();
     }
 
-    public PaperBuild resolveLatestBuild(
-            String version)
-            throws IOException,
-                   InterruptedException {
+    private String get(
+        String endpoint)
+        throws IOException,
+               InterruptedException {
 
         HttpRequest request =
-                HttpRequest.newBuilder()
-                        .uri(
-                                URI.create(
-                                        API_URL
-                                        + "/projects/paper/versions/"
-                                        + version
-                                        + "/builds?channel=STABLE"
-                                )
-                        )
-                        .header(
-                                "User-Agent",
-                                "ServerManager/0.6.0"
-                        )
-                        .GET()
-                        .build();
+            HttpRequest.newBuilder()
+                .uri(
+                    URI.create(
+                        API_URL
+                        + endpoint
+                    )
+                )
+            	.header(
+                    "User-Agent",
+                    "ServerManager/0.6.1"
+                )
+                .GET()
+                .build();
 
         HttpResponse<String> response =
-                client.send(
-                        request,
-                        HttpResponse
-                                .BodyHandlers
-                                .ofString()
-                );
+            client.send(
+                request,
+                HttpResponse.BodyHandlers.ofString()
+            );
 
-        if (
-                response.statusCode()
-                != 200
-        ) {
+        if (response.statusCode() != 200) {
 
             throw new IOException(
-                    "Paper API request failed: "
-                    + response.statusCode()
+                "Paper API request failed: "
+                + response.statusCode()
             );
         }
 
-        String body =
-                response.body();
+        return response.body();
+	}
 
-        int build =
-                extractFirstBuild(
-                        body
-                );
+	public List<PaperVersion> getVersions()
+        throws IOException,
+            InterruptedException {
 
-        String downloadUrl =
-                extractFirstDownloadUrl(
-                        body
-                );
+		String body =
+			get(
+				"/projects/paper"
+			);
 
-        return new PaperBuild(
-                version,
-                build,
-                downloadUrl
-        );
-    }
+		List<PaperVersion> versions =
+			new ArrayList<>();
 
-    private int extractFirstBuild(
-            String json) {
+		Pattern pattern =
+			Pattern.compile(
+				"\"([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)\""
+			);
 
-        Pattern pattern =
-                Pattern.compile(
-                        "\"id\"\\s*:\\s*(\\d+)"
-                );
+		Matcher matcher =
+			pattern.matcher(
+				body
+			);
 
-        Matcher matcher =
-                pattern.matcher(
-                        json
-                );
+		while (matcher.find()) {
 
-        if (!matcher.find()) {
+			versions.add(
+				new PaperVersion(
+					matcher.group(1)
+				)
+			);
+		}
 
-            throw new IllegalArgumentException(
-                    "No build found"
-            );
-        }
+		return versions;
+	}
 
-        return Integer.parseInt(
-                matcher.group(1)
-        );
-    }
+	public List<PaperBuild> getBuilds(
+        String version)
+        throws IOException,
+            InterruptedException {
 
-    private String extractFirstDownloadUrl(
-            String json) {
+		String body =
+				(
+				"/projects/paper/versions/"
+				+ version
+				+ "/builds?channel=STABLE"
+			);
 
-        Pattern pattern =
-                Pattern.compile(
-                        "\"url\"\\s*:\\s*\"([^\"]+)\""
-                );
+		List<PaperBuild> builds =
+			new ArrayList<>();
 
-        Matcher matcher =
-                pattern.matcher(
-                        json
-                );
+		Pattern buildPattern =
+			Pattern.compile(
+				"\"id\"\\s*:\\s*(\\d+).*?\"url\"\\s*:\\s*\"([^\"]+)\"",
+				Pattern.DOTALL
+			);
 
-        if (!matcher.find()) {
+		Matcher matcher =
+			buildPattern.matcher(
+				body
+			);
 
-            throw new IllegalArgumentException(
-                    "No download url found"
-            );
-        }
+		while (matcher.find()) {
 
-        return matcher.group(1)
-                .replace("\\/", "/");
-    }
+			builds.add(
+				new PaperBuild(
+					version,
+					Integer.parseInt(
+						matcher.group(1)
+					),
+					matcher.group(2)
+						.replace("\\/", "/")
+				)
+			);
+		}
+
+		return builds;
+	}
+
+	public PaperBuild resolveLatestBuild(
+        String version)
+        throws IOException,
+            InterruptedException {
+
+		List<PaperBuild> builds =
+			getBuilds(
+				version
+			);
+
+		if (builds.isEmpty()) {
+
+			throw new IllegalArgumentException(
+				"No builds found for "
+				+ version
+			);
+		}
+
+		return builds.get(0);
+	}
+
+	public PaperBuild resolveBuild(
+        String version,
+        String requestedBuild)
+        throws IOException,
+            InterruptedException {
+
+		if (
+			requestedBuild.equalsIgnoreCase(
+				"latest"
+			)
+		) {
+
+			return resolveLatestBuild(
+				version
+			);
+		}
+
+		int buildNumber =
+			Integer.parseInt(
+				requestedBuild
+			);
+
+		for (
+			PaperBuild build
+			: getBuilds(version)
+		) {
+
+			if (
+				build.getBuild()
+				== buildNumber
+			) {
+
+				return build;
+			}
+		}
+
+		throw new IllegalArgumentException(
+			"Paper build not found: "
+			+ requestedBuild
+		);
+	}
 }

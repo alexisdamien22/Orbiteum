@@ -14,4 +14,10 @@ public class PaperVersion {
 
         return version;
     }
+
+    @Override
+    public String toString() {
+
+        return version;
+    }
 }
