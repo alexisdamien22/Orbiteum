@@ -32,12 +32,28 @@ public class JobExecutionService {
                 job.getId()
             );
 
+            System.out.println(
+                "Configuration JSON: "
+                + job.getConfiguration()
+            );
+
+
             DownloadJobConfiguration
                 configuration =
                 JsonUtils
                     .parseDownloadJobConfiguration(
                         job.getConfiguration()
                     );
+            
+            System.out.println(
+                "URL = "
+                + configuration.getUrl()
+            );
+
+            System.out.println(
+                "Destination = "
+                + configuration.getDestination()
+            );
 
             System.out.println(
                 "Downloading "
