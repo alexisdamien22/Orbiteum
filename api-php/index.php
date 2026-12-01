@@ -10,6 +10,7 @@ require_once __DIR__ . '/Controllers/GamesController.php';
 require_once __DIR__ . '/Controllers/ConfigsController.php';
 require_once __DIR__ . '/Controllers/JobsController.php';
 require_once __DIR__ . '/Controllers/ProfilesController.php';
+require_once __DIR__ . '/Controllers/ServerSoftwareController.php';
 
 $router = new Router();
 
@@ -42,9 +43,18 @@ $router->post('/api/agents/jobs/claim',[JobsController::class, 'claim']);
 $router->post('/api/jobs/:id/start',[JobsController::class, 'start']);
 $router->post('/api/jobs/:id/complete',[JobsController::class, 'complete']);
 $router->post('/api/jobs/:id/fail',[JobsController::class, 'fail']);
+$router->get('/api/jobs',[JobsController::class, 'list']);
+$router->post('/api/jobs',[JobsController::class, 'create']);
+$router->get('/api/jobs/:id',[JobsController::class, 'get']);
 
 // PROFILE ROUTES
 $router->get('/api/profiles/:id',[ProfilesController::class, 'get']);
+$router->get('/api/profiles',[ProfilesController::class, 'list']);
+$router->post('/api/profiles',[ProfilesController::class, 'create']);
+
+// SERVER SOFTWARE ROUTES
+$router->get('/api/software',[ServerSoftwareController::class, 'list']);
+$router->get('/api/software/:id',[ServerSoftwareController::class, 'get']);
 
 // CONFIG FILES
 $router->get('/api/servers/:id/configs', [ConfigsController::class, 'list']);

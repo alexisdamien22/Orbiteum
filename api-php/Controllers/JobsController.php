@@ -193,4 +193,144 @@ class JobsController
             'success' => true
         ]);
     }
+
+    public static function list(
+        array $params = []
+    ): void {
+
+        $database = get_db();
+
+        $statement =
+            $database->query(
+                "
+                SELECT
+                    id,
+                    host_id,
+                    profile_id,
+                    installation_type,
+                    status,
+                    progress,
+                    created_at
+                FROM installation_jobs
+                ORDER BY id DESC
+                "
+            );
+
+        echo json_encode(
+            $statement->fetchAll(
+                PDO::FETCH_ASSOC
+            )
+        );
+    }
+
+    public static function create(
+        array $params = []
+    ): void {
+
+        $body =
+            json_decode(
+                file_get_contents(
+                    'php://input'
+                ),
+                true
+            );
+
+        $database = get_db();
+
+        $statement =
+            $database->prepare(
+                "
+                INSERT INTO installation_jobs
+                (
+                    host_id,
+                    profile_id,
+                    installation_type,
+                    configuration
+                )
+                VALUES
+                (
+                    :host_id,
+                    :profile_id,
+                    :installation_type,
+                    CAST(:configuration AS JSONB)
+                )
+                RETURNING id
+                "
+            );
+
+        $statement->execute([
+            'host_id' =>
+                $body['host_id'],
+
+            'profile_id' =>
+                $body['profile_id'],
+
+            'installation_type' =>
+                $body['installation_type']
+                ?? 'automatic',
+
+            'configuration' =>
+                json_encode(
+                    $body['configuration']
+                    ?? []
+                )
+        ]);
+
+        echo json_encode([
+            'id' =>
+                (int) $statement
+                    ->fetchColumn()
+        ]);
+    }
+
+    public static function get(
+        array $params
+    ): void {
+
+        $database = get_db();
+
+        $statement =
+            $database->prepare(
+                "
+                SELECT
+                    id,
+                    host_id,
+                    profile_id,
+                    installation_type,
+                    status,
+                    progress,
+                    configuration,
+                    error_message,
+                    started_at,
+                    completed_at,
+                    created_at
+                FROM installation_jobs
+                WHERE id = :id
+                "
+            );
+
+        $statement->execute([
+            'id' => $params['id']
+        ]);
+
+        $job =
+            $statement->fetch(
+                PDO::FETCH_ASSOC
+            );
+
+        if (!$job) {
+
+            http_response_code(404);
+
+            echo json_encode([
+                'error' => 'Job not found'
+            ]);
+
+            return;
+        }
+
+        echo json_encode(
+            $job
+        );
+    }
 }

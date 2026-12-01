@@ -11,6 +11,7 @@ import com.alexisdamien22.servermanager.config.ConfigLoader;
 import com.alexisdamien22.servermanager.config.ManagerConfig;
 import com.alexisdamien22.servermanager.http.ApplicationStatusHandler;
 import com.alexisdamien22.servermanager.http.ApplicationsHandler;
+import com.alexisdamien22.servermanager.http.CatalogHandler;
 import com.alexisdamien22.servermanager.http.HealthHandler;
 import com.alexisdamien22.servermanager.http.StartApplicationHandler;
 import com.alexisdamien22.servermanager.http.StopApplicationHandler;
@@ -174,6 +175,11 @@ public class Main {
             new ApplicationLogsHandler(
                 applicationManager
             )
+        );
+
+        server.createContext(
+            "/catalog",
+            new CatalogHandler()
         );
 
         server.start();

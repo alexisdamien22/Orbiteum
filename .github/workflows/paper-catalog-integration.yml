@@ -1,0 +1,332 @@
+name: Paper Catalog Integration Tests
+
+on:
+  workflow_dispatch:
+
+  push:
+    branches:
+      - main
+      - feature/paper-build-selection
+
+permissions:
+  contents: read
+
+jobs:
+
+  paper-catalog:
+
+    runs-on: ubuntu-latest
+
+    services:
+
+      postgres:
+        image: postgres:16
+
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: server_manager_test
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U test_user -d server_manager_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_NAME: server_manager_test
+      DB_USER: test_user
+      DB_PASS: test_password
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: pdo,pdo_pgsql
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install PostgreSQL Client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Composer Install
+        run: |
+          composer install --no-interaction --prefer-dist
+
+      - name: Install Database Schema
+        run: |
+          PGPASSWORD="$DB_PASS" psql \
+            -h "$DB_HOST" \
+            -p "$DB_PORT" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -v ON_ERROR_STOP=1 \
+            -f database/database.sql
+
+      - name: Start PHP API
+        run: |
+          php -S 127.0.0.1:8000 \
+            -t api-php api-php/index.php \
+            > /tmp/api.log 2>&1 &
+
+      - name: Wait For API
+        run: |
+          for i in {1..30}; do
+
+            if curl -fsS \
+              http://127.0.0.1:8000/api/hosts \
+              > /dev/null
+
+            then
+              echo "API ready"
+              exit 0
+            fi
+
+            sleep 1
+
+          done
+
+          cat /tmp/api.log
+
+          exit 1
+
+      - name: Build Java Manager
+        run: |
+          cd java-manager
+          mvn -B clean package
+
+      - name: Run Java Unit Tests
+        run: |
+          cd java-manager
+          mvn test
+
+      - name: Start Manager
+        run: |
+          cd java-manager
+
+          mvn -q exec:java \
+            -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
+            > /tmp/manager.log 2>&1 &
+
+      - name: Wait For Manager
+        run: |
+          for i in {1..30}; do
+
+            if curl -fsS \
+              http://127.0.0.1:9000/health \
+              > /dev/null
+
+            then
+              echo "Manager ready"
+              exit 0
+            fi
+
+            sleep 1
+
+          done
+
+          tail -300 /tmp/manager.log
+
+          exit 1
+
+      #
+      # Catalog tests
+      #
+
+      - name: Verify Paper Versions Endpoint
+        run: |
+          RESPONSE=$(
+            curl -fsS \
+            http://127.0.0.1:9000/catalog/paper/versions
+          )
+
+          echo "$RESPONSE"
+
+          echo "$RESPONSE" | grep "1."
+
+      - name: Verify Paper Builds Endpoint
+        run: |
+          RESPONSE=$(
+            curl -fsS \
+            http://127.0.0.1:9000/catalog/paper/1.21.10/builds
+          )
+
+          echo "$RESPONSE"
+
+          echo "$RESPONSE" | grep "downloadUrl"
+
+      #
+      # Installer E2E test
+      #
+
+      - name: Run Paper Installer Integration Test
+        run: |
+          php tests/paper-installer-integration.php
+
+      #
+      # File validations
+      #
+
+      - name: Verify Installation Directory
+        run: |
+          INSTALL_DIR=$(find . -type d -name paper-test | head -n 1)
+
+          echo "Install directory: $INSTALL_DIR"
+
+          test -n "$INSTALL_DIR"
+
+      - name: Verify Paper Jar Exists
+        run: |
+          JAR=$(find . -name paper.jar | head -n 1)
+
+          echo "Jar: $JAR"
+
+          test -n "$JAR"
+
+          test -f "$JAR"
+
+      - name: Verify Paper Jar Size
+        run: |
+          JAR=$(find . -name paper.jar | head -n 1)
+
+          SIZE=$(stat -c%s "$JAR")
+
+          echo "Jar size: $SIZE"
+
+          test "$SIZE" -gt 10000
+
+      - name: Verify Paper Jar Integrity
+        run: |
+          JAR=$(find . -name paper.jar | head -n 1)
+
+          jar tf "$JAR" > /dev/null
+
+      - name: Verify EULA
+        run: |
+          EULA=$(find . -name eula.txt | head -n 1)
+
+          test -f "$EULA"
+
+          grep "eula=true" "$EULA"
+
+      - name: Verify server.properties
+        run: |
+          SERVER_PROPERTIES=$(find . -name server.properties | head -n 1)
+
+          test -f "$SERVER_PROPERTIES"
+
+      #
+      # Database validations
+      #
+
+      - name: Verify Profile Exists
+        run: |
+          COUNT=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
+              -h "$DB_HOST" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "
+                SELECT COUNT(*)
+                FROM installation_profiles
+              "
+          )
+
+          COUNT=$(echo "$COUNT" | tr -d '[:space:]')
+
+          test "$COUNT" -ge 1
+
+      - name: Verify Job Completion
+        run: |
+          COMPLETED=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
+              -h "$DB_HOST" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "
+                SELECT COUNT(*)
+                FROM installation_jobs
+                WHERE status = 'completed'
+              "
+          )
+
+          COMPLETED=$(echo "$COMPLETED" | tr -d '[:space:]')
+
+          echo "Completed jobs: $COMPLETED"
+
+          test "$COMPLETED" -ge 1
+
+      - name: Verify Profile Association
+        run: |
+          COUNT=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
+              -h "$DB_HOST" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "
+                SELECT COUNT(*)
+                FROM installation_jobs
+                WHERE profile_id IS NOT NULL
+              "
+          )
+
+          COUNT=$(echo "$COUNT" | tr -d '[:space:]')
+
+          echo "Profile-linked jobs: $COUNT"
+
+          test "$COUNT" -ge 1
+
+      - name: Verify Completion Timestamp
+        run: |
+          VALUE=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
+              -h "$DB_HOST" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "
+                SELECT completed_at
+                FROM installation_jobs
+                ORDER BY id DESC
+                LIMIT 1
+              "
+          )
+
+          VALUE=$(echo "$VALUE" | xargs)
+
+          test -n "$VALUE"
+
+      #
+      # Logs
+      #
+
+      - name: Show API Logs
+        if: always()
+        run: |
+          echo "===== API LOG ====="
+          tail -300 /tmp/api.log
+
+      - name: Show Manager Logs
+        if: always()
+        run: |
+          echo "===== MANAGER LOG ====="
+          tail -500 /tmp/manager.log

@@ -9,7 +9,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class PaperInstaller
-        implements Installer {
+    implements Installer {
 
     private final PaperApiClient apiClient;
 
@@ -18,72 +18,84 @@ public class PaperInstaller
     public PaperInstaller() {
 
         this.apiClient =
-                new PaperApiClient();
+            new PaperApiClient();
 
         this.downloadService =
-                new DownloadService();
+            new DownloadService();
     }
 
     @Override
     public void install(
-            InstallationContext context)
-            throws Exception {
+        InstallationContext context)
+        throws Exception {
 
         String configuration =
                 context.getConfiguration();
 
         String minecraftVersion =
-                JsonUtils.extractString(
-                        configuration,
-                        "minecraftVersion"
-                );
+            JsonUtils.extractString(
+                configuration,
+                "minecraftVersion"
+            );
 
         Path installPath =
-                context.getInstallPath();
+            context.getInstallPath();
 
         Files.createDirectories(
-                installPath
+            installPath
         );
+
+        String requestedBuild =
+            JsonUtils.extractString(
+                configuration,
+            	"build"
+            );
+		
+		System.out.println(
+			"Requested build: "
+			+ requestedBuild
+		);
 
         PaperBuild build =
-                apiClient.resolveLatestBuild(
-                        minecraftVersion
-                );
+			apiClient.resolveBuild(
+				minecraftVersion,
+				requestedBuild
+			);
+		
+		System.out.println(
+			"Resolved build: "
+			+ build.getBuild()
+		);
 
         System.out.println(
-                "Using Paper build "
-                + build.getBuild()
-        );
-
-        System.out.println(
-                "Downloading "
-                + build.getDownloadUrl()
+            "Downloading "
+            + build.getDownloadUrl()
         );
 
         downloadService.download(
-                build.getDownloadUrl(),
-                installPath.resolve(
-                        "paper.jar"
-                )
+            build.getDownloadUrl(),
+            installPath.resolve(
+                "paper.jar"
+            )
         );
 
         Files.writeString(
-                installPath.resolve(
-                        "eula.txt"
-                ),
-                "eula=true\n"
+            installPath.resolve(
+                "eula.txt"
+            ),
+            "eula=true\n"
         );
 
         Files.writeString(
-                installPath.resolve(
-                        "server.properties"
-                ),
-                ""
+            installPath.resolve(
+                "server.properties"
+            ),
+            ""
         );
 
         System.out.println(
-                "Paper installation completed at "
-                + installPath
+            "Paper installation completed at "
+            + installPath
         );
     }
 }
