@@ -102,7 +102,7 @@ public class PaperApiClient {
             InterruptedException {
 
 		String body =
-				(
+			get(
 				"/projects/paper/versions/"
 				+ version
 				+ "/builds?channel=STABLE"
