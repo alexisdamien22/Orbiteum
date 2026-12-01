@@ -1,82 +1,87 @@
 package com.alexisdamien22.servermanager.agent;
 
-import com.alexisdamien22.servermanager.download.DownloadJobConfiguration;
-import com.alexisdamien22.servermanager.download.DownloadService;
-
 import java.nio.file.Path;
+
+import com.alexisdamien22.servermanager.installer.InstallationContext;
+import com.alexisdamien22.servermanager.installer.Installer;
+import com.alexisdamien22.servermanager.installer.InstallerFactory;
+import com.alexisdamien22.servermanager.profile.ProfileInfo;
+import com.alexisdamien22.servermanager.profile.ProfileService;
+import com.alexisdamien22.servermanager.util.JsonUtils;
 
 public class JobExecutionService {
 
     private final AgentJobService jobService;
 
-    private final DownloadService downloadService;
+    private final ProfileService profileService;
+
+    private final InstallerFactory installerFactory;
 
     public JobExecutionService(
-        AgentJobService jobService) {
+            AgentJobService jobService,
+            ProfileService profileService) {
 
-        this.jobService =
-            jobService;
+        this.jobService = jobService;
+        this.profileService = profileService;
 
-        this.downloadService =
-            new DownloadService();
+        this.installerFactory =
+                new InstallerFactory();
     }
 
     public void execute(
-        JobInfo job)
-        throws Exception {
+            JobInfo job)
+            throws Exception {
 
         try {
 
             jobService.startJob(
-                job.getId()
+                    job.getId()
             );
+
+            ProfileInfo profile =
+                    profileService.getProfile(
+                            job.getProfileId()
+                    );
 
             System.out.println(
-                "Configuration JSON: "
-                + job.getConfiguration()
+                    "Profile: "
+                    + profile.getSoftwareSlug()
             );
 
+            Installer installer =
+                    installerFactory.create(
+                            profile.getSoftwareSlug()
+                    );
 
-            DownloadJobConfiguration configuration =
-                job.getConfiguration();
+            String installPath =
+                JsonUtils.extractString(
+                    job.getConfiguration(),
+                    "installPath"
+                ).replace("\\/", "/");
 
-            
-            System.out.println(
-                "URL = "
-                + configuration.getUrl()
-            );
-
-            System.out.println(
-                "Destination = "
-                + configuration.getDestination()
-            );
-
-            System.out.println(
-                "Downloading "
-                + configuration.getUrl()
-            );
-
-            downloadService.download(
-                configuration.getUrl(),
-                Path.of(
-                    configuration.getDestination()
+            installer.install(
+                new InstallationContext(
+                    Path.of(
+                        installPath
+                    ),
+                    job.getConfiguration()
                 )
             );
 
             jobService.completeJob(
-                job.getId()
+                    job.getId()
             );
 
             System.out.println(
-                "Completed job "
-                + job.getId()
+                    "Completed job "
+                    + job.getId()
             );
 
         } catch (Exception exception) {
 
             jobService.failJob(
-                job.getId(),
-                exception.getMessage()
+                    job.getId(),
+                    exception.getMessage()
             );
 
             throw exception;

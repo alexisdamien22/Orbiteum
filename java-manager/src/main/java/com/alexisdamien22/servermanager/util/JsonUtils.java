@@ -119,6 +119,80 @@ public final class JsonUtils {
         );
     }
 
+    public static String extractJson(
+        String json,
+        String key) {
+
+        String search =
+            "\""
+            + key
+            + "\":";
+
+        int keyIndex =
+            json.indexOf(
+                search
+            );
+
+        if (keyIndex < 0) {
+
+            throw new IllegalArgumentException(
+                "Missing JSON object: "
+                + key
+            );
+        }
+
+        int start =
+            json.indexOf(
+                '{',
+                keyIndex
+            );
+
+        if (start < 0) {
+
+            throw new IllegalArgumentException(
+                "Missing JSON object: "
+                + key
+            );
+        }
+
+        int depth = 0;
+
+        for (
+            int i = start;
+            i < json.length();
+            i++
+        ) {
+
+            char c =
+                json.charAt(
+                    i
+                );
+
+            if (c == '{') {
+
+                depth++;
+            }
+
+            if (c == '}') {
+
+                depth--;
+
+                if (depth == 0) {
+
+                    return json.substring(
+                        start,
+                        i + 1
+                    );
+                }
+            }
+        }
+
+        throw new IllegalArgumentException(
+            "Invalid JSON object: "
+            + key
+        );
+    }
+
     public static InstallerJobConfiguration
     parseInstallerConfiguration(
         String json) {

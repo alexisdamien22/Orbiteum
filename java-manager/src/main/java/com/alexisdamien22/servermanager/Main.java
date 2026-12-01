@@ -14,6 +14,7 @@ import com.alexisdamien22.servermanager.http.ApplicationsHandler;
 import com.alexisdamien22.servermanager.http.HealthHandler;
 import com.alexisdamien22.servermanager.http.StartApplicationHandler;
 import com.alexisdamien22.servermanager.http.StopApplicationHandler;
+import com.alexisdamien22.servermanager.profile.ProfileService;
 import com.alexisdamien22.servermanager.http.ApplicationLogsHandler;
 import com.alexisdamien22.servermanager.http.RestartApplicationHandler;
 import com.alexisdamien22.servermanager.agent.AgentHeartbeatService;
@@ -76,10 +77,16 @@ public class Main {
 
             try {
 
+                ProfileService profileService =
+                    new ProfileService(
+                            config.getApi().getUrl()
+                    );
+
                 JobExecutionService
                     executionService =
                     new JobExecutionService(
-                        jobService
+                        jobService,
+                        profileService
                     );
 
                 AgentJobPollingService
