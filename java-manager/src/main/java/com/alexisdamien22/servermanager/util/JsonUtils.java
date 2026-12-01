@@ -1,5 +1,7 @@
 package com.alexisdamien22.servermanager.util;
 
+import com.alexisdamien22.servermanager.installer.InstallerJobConfiguration;
+
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -74,5 +76,27 @@ public final class JsonUtils {
         return pattern
             .matcher(json)
             .find();
+    }
+
+    public static InstallerJobConfiguration
+    parseInstallerConfiguration(
+        String json) {
+
+        String installer =
+            extractString(
+                json,
+                "installer"
+            );
+
+        String installPath =
+            extractString(
+                json,
+                "installPath"
+            );
+
+        return new InstallerJobConfiguration(
+            installer,
+            installPath
+        );
     }
 }
