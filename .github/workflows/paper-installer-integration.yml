@@ -1,0 +1,246 @@
+name: Paper Installer Integration Tests
+
+on:
+  workflow_dispatch:
+
+  push:
+    branches:
+      - main
+      - feature/paper-installer-configuration
+
+permissions:
+  contents: read
+
+jobs:
+
+  paper-installer:
+
+    runs-on: ubuntu-latest
+
+    services:
+
+      postgres:
+        image: postgres:16
+
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: server_manager_test
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U test_user -d server_manager_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_NAME: server_manager_test
+      DB_USER: test_user
+      DB_PASS: test_password
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo,pdo_pgsql
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install PostgreSQL Client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Composer Install
+        run: |
+          composer install --no-interaction --prefer-dist
+
+      - name: Create Environment File
+        run: |
+          printf "DB_HOST=%s\nDB_PORT=%s\nDB_NAME=%s\nDB_USER=%s\nDB_PASS=%s\n" \
+            "$DB_HOST" "$DB_PORT" "$DB_NAME" "$DB_USER" "$DB_PASS" > .env
+
+      - name: Install Database Schema
+        run: |
+          PGPASSWORD="$DB_PASS" psql \
+            -h "$DB_HOST" \
+            -p "$DB_PORT" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -v ON_ERROR_STOP=1 \
+            -f database/database.sql
+
+      - name: Start PHP API
+        run: |
+          php -S 127.0.0.1:8000 \
+            -t api-php api-php/index.php \
+            > /tmp/api.log 2>&1 &
+
+      - name: Wait For API
+        run: |
+          for i in {1..30}; do
+
+            if curl -fsS \
+              http://127.0.0.1:8000/api/hosts \
+              > /dev/null
+
+            then
+              echo "API ready"
+              exit 0
+            fi
+
+            sleep 1
+
+          done
+
+          cat /tmp/api.log
+
+          exit 1
+
+      - name: Build Manager
+        run: |
+          cd java-manager
+          mvn -B clean package
+
+      - name: Start Manager
+        run: |
+          cd java-manager
+
+          java \
+            -jar target/server-manager-0.1.0.jar \
+            > /tmp/manager.log 2>&1 &
+
+      - name: Wait For Manager
+        run: |
+          for i in {1..30}; do
+
+            if curl -fsS \
+              http://127.0.0.1:9000/health \
+              > /dev/null
+
+            then
+              echo "Manager ready"
+              exit 0
+            fi
+
+            sleep 1
+
+          done
+
+          tail -200 /tmp/manager.log
+
+          exit 1
+
+      - name: Run Paper Installer Integration Test
+        run: |
+          php tests/paper-installer-integration.php
+
+      - name: Verify Installation Directory
+        run: |
+          INSTALL_DIR=$(find . -type d -name paper-test | head -n 1)
+
+          echo "Install directory: $INSTALL_DIR"
+
+          test -n "$INSTALL_DIR"
+
+      - name: Verify Paper Jar
+        run: |
+          JAR=$(find . -name paper.jar | head -n 1)
+
+          echo "Jar: $JAR"
+
+          test -n "$JAR"
+
+          SIZE=$(stat -c%s "$JAR")
+
+          echo "Jar size: $SIZE"
+
+          test "$SIZE" -gt 1000000
+
+      - name: Verify EULA
+        run: |
+          EULA=$(find . -name eula.txt | head -n 1)
+
+          echo "EULA: $EULA"
+
+          test -f "$EULA"
+
+          grep "eula=true" "$EULA"
+
+      - name: Verify server.properties
+        run: |
+          SERVER_PROPERTIES=$(find . -name server.properties | head -n 1)
+
+          echo "server.properties: $SERVER_PROPERTIES"
+
+          test -f "$SERVER_PROPERTIES"
+
+      - name: Verify Job Completion
+        run: |
+          COMPLETED=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
+              -h "$DB_HOST" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "
+              SELECT COUNT(*)
+              FROM installation_jobs
+              WHERE status = 'completed'
+              "
+          )
+
+          COMPLETED=$(echo "$COMPLETED" | tr -d '[:space:]')
+
+          echo "Completed jobs: $COMPLETED"
+
+          test "$COMPLETED" -ge 1
+
+      - name: Verify Completion Timestamp
+        run: |
+          COMPLETED_AT=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
+              -h "$DB_HOST" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "
+              SELECT completed_at
+              FROM installation_jobs
+              WHERE status = 'completed'
+              ORDER BY id DESC
+              LIMIT 1
+              "
+          )
+
+          COMPLETED_AT=$(echo "$COMPLETED_AT" | xargs)
+
+          echo "$COMPLETED_AT"
+
+          test -n "$COMPLETED_AT"
+
+      - name: Show API Logs
+        if: always()
+        run: |
+          echo "===== API LOG ====="
+          tail -200 /tmp/api.log
+
+      - name: Show Manager Logs
+        if: always()
+        run: |
+          echo "===== MANAGER LOG ====="
+          tail -300 /tmp/manager.log
