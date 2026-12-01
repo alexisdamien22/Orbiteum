@@ -1,6 +1,6 @@
 package com.alexisdamien22.servermanager.installer;
 
-import com.alexisdamien22.servermanager.installer.minecraft.PaperInstaller;
+import com.alexisdamien22.servermanager.installer.minecraft.paper.PaperInstaller;
 
 public class InstallerFactory {
 

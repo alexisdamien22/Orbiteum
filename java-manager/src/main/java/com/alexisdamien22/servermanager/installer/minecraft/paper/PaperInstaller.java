@@ -1,4 +1,4 @@
-package com.alexisdamien22.servermanager.installer.minecraft;
+package com.alexisdamien22.servermanager.installer.minecraft.paper;
 
 import com.alexisdamien22.servermanager.installer.InstallationContext;
 import com.alexisdamien22.servermanager.installer.Installer;
