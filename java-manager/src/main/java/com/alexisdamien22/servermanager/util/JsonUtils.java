@@ -78,6 +78,47 @@ public final class JsonUtils {
             .find();
     }
 
+    public static Long extractNullableLong(
+        String json,
+        String key) {
+
+        Pattern pattern =
+            Pattern.compile(
+                "\""
+                + Pattern.quote(key)
+                + "\"\\s*:\\s*(null|\\d+)"
+            );
+
+        Matcher matcher =
+            pattern.matcher(
+                json
+            );
+
+        if (!matcher.find()) {
+
+            throw new IllegalArgumentException(
+                "Missing JSON field: "
+                + key
+            );
+        }
+
+        String value =
+            matcher.group(1);
+
+        if (
+            "null".equals(
+                value
+            )
+        ) {
+
+            return null;
+        }
+
+        return Long.parseLong(
+            value
+        );
+    }
+
     public static InstallerJobConfiguration
     parseInstallerConfiguration(
         String json) {

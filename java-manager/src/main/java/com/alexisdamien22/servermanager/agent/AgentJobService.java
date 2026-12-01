@@ -100,6 +100,12 @@ public class AgentJobService {
                 body,
                 "id"
             );
+		
+		Long profileId =
+			JsonUtils.extractNullableLong(
+					body,
+					"profile_id"
+			);
 
         String status =
             JsonUtils.extractString(
@@ -136,6 +142,7 @@ public class AgentJobService {
                 id,
                 null,
                 null,
+				profileId,
                 installationType,
                 status,
 				configuration

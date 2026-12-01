@@ -10,6 +10,8 @@ public class JobInfo {
 
     private final Long serverId;
 
+    private final Long profileId;
+
     private final String installationType;
 
     private final String status;
@@ -20,6 +22,7 @@ public class JobInfo {
         long id,
         Long hostId,
         Long serverId,
+        Long profileId,
         String installationType,
         String status,
         DownloadJobConfiguration configuration) {
@@ -27,6 +30,7 @@ public class JobInfo {
         this.id = id;
         this.hostId = hostId;
         this.serverId = serverId;
+        this.profileId = profileId;
         this.installationType = installationType;
         this.status = status;
         this.configuration = configuration;
@@ -42,6 +46,11 @@ public class JobInfo {
 
     public Long getServerId() {
         return serverId;
+    }
+
+    public Long getProfileId() {
+
+        return profileId;
     }
 
     public String getInstallationType() {
