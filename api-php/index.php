@@ -9,6 +9,7 @@ require_once __DIR__ . '/Controllers/HostsController.php';
 require_once __DIR__ . '/Controllers/GamesController.php';
 require_once __DIR__ . '/Controllers/ConfigsController.php';
 require_once __DIR__ . '/Controllers/JobsController.php';
+require_once __DIR__ . '/Controllers/PorfilesController.php';
 
 $router = new Router();
 
