@@ -118,10 +118,10 @@ jobs:
 
       - name: Start Manager
         run: |
-          cd java-manager
+            cd java-manager
 
-          java \
-            -jar target/server-manager-0.1.0.jar \
+            mvn -q exec:java \
+            -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
             > /tmp/manager.log 2>&1 &
 
       - name: Wait For Manager
