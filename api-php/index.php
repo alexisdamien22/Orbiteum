@@ -42,6 +42,9 @@ $router->post('/api/jobs/:id/start',[JobsController::class, 'start']);
 $router->post('/api/jobs/:id/complete',[JobsController::class, 'complete']);
 $router->post('/api/jobs/:id/fail',[JobsController::class, 'fail']);
 
+// PROFILE ROUTES
+$router->get('/api/profiles/:id',[ProfilesController::class, 'get']);
+
 // CONFIG FILES
 $router->get('/api/servers/:id/configs', [ConfigsController::class, 'list']);
 $router->post('/api/servers/:id/configs', [ConfigsController::class, 'create']);
