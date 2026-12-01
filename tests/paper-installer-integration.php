@@ -56,44 +56,115 @@ $hostId = (int) $pdo->query(
     "
 )->fetchColumn();
 
-$configuration = json_encode([
-    'installer' => 'paper',
+$gameId = (int) $pdo->query(
+    "
+    SELECT id
+    FROM games
+    WHERE slug = 'minecraft'
+    "
+)->fetchColumn();
+
+$softwareStatement =
+    $pdo->prepare(
+        "
+        INSERT INTO server_software
+        (
+            game_id,
+            name,
+            slug,
+            provider
+        )
+        VALUES
+        (
+            :game_id,
+            'Paper',
+            'paper',
+            'PaperMC'
+        )
+        RETURNING id
+        "
+    );
+
+$softwareStatement->execute([
+    'game_id' => $gameId
+]);
+
+$softwareId =
+    (int) $softwareStatement->fetchColumn();
+
+$profileConfiguration = json_encode([
     'minecraftVersion' => '1.21.10',
+    'build' => 'latest',
     'installPath' => 'servers/paper-test'
 ]);
 
-$statement =
+$profileStatement =
     $pdo->prepare(
         "
-        INSERT INTO installation_jobs
+        INSERT INTO installation_profiles
         (
-            host_id,
+            name,
+            game_id,
+            software_id,
             installation_type,
             configuration
         )
         VALUES
         (
-            :host_id,
-            'paper',
+            'Paper 1.21.10',
+            :game_id,
+            :software_id,
+            'automatic',
             :configuration
         )
         RETURNING id
         "
     );
 
-$statement->execute([
+$profileStatement->execute([
+    'game_id' => $gameId,
+    'software_id' => $softwareId,
+    'configuration' => $profileConfiguration
+]);
+
+$profileId =
+    (int) $profileStatement->fetchColumn();
+
+$jobStatement =
+    $pdo->prepare(
+        "
+        INSERT INTO installation_jobs
+        (
+            host_id,
+            profile_id,
+            installation_type,
+            configuration
+        )
+        VALUES
+        (
+            :host_id,
+            :profile_id,
+            'automatic',
+            :configuration
+        )
+        RETURNING id
+        "
+    );
+
+$jobStatement->execute([
     'host_id' => $hostId,
-    'configuration' => $configuration
+    'profile_id' => $profileId,
+    'configuration' => $profileConfiguration
 ]);
 
 $jobId =
-    (int) $statement->fetchColumn();
+    (int) $jobStatement->fetchColumn();
 
 echo "Created Paper installation job $jobId\n";
 
 $completed = false;
 
-for ($i = 0; $i < 120; $i++) {
+for ($i = 0; $i < 180; $i++) {
 
     $statement =
         $pdo->prepare(
