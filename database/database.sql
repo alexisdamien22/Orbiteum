@@ -95,6 +95,10 @@ CREATE TABLE server_software (
 
     provider VARCHAR(50),
 
+    installer_slug VARCHAR(255) NOT NULL,
+
+    metadata JSONB NOT NULL DEFAULT '{}',
+
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
 
     UNIQUE (game_id, slug)
@@ -243,6 +247,8 @@ CREATE TABLE installation_profiles (
         ),
 
     configuration JSONB NOT NULL DEFAULT '{}',
+
+    configuration_schema JSONB,
 
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP NOT NULL DEFAULT NOW()

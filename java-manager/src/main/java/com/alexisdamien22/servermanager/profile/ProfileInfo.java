@@ -10,16 +10,28 @@ public class ProfileInfo {
 
     private final String configuration;
 
+    private final String installerSlug;
+
+    private final String metadata;
+
+    private final String configurationSchema;
+
     public ProfileInfo(
             long id,
             String name,
             String softwareSlug,
-            String configuration) {
+            String configuration,
+            String installerSlug,
+            String metadata,
+            String configurationSchema) {
 
         this.id = id;
         this.name = name;
         this.softwareSlug = softwareSlug;
         this.configuration = configuration;
+        this.installerSlug = installerSlug;
+        this.metadata = metadata;
+        this.configurationSchema = configurationSchema;
     }
 
     public long getId() {
@@ -36,5 +48,17 @@ public class ProfileInfo {
 
     public String getConfiguration() {
         return configuration;
+    }
+
+    public String getInstallerSlug() {
+        return installerSlug;
+    }
+
+    public String getMetadata() {
+        return metadata;
+    }
+
+    public String getConfigurationSchema() {
+        return configurationSchema;
     }
 }

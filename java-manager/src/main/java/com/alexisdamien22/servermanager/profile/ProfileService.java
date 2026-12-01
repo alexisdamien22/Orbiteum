@@ -22,73 +22,100 @@ public class ProfileService {
         this.apiUrl = apiUrl;
 
         this.client =
-                HttpClient
-                        .newHttpClient();
+            HttpClient
+                .newHttpClient();
     }
 
     public ProfileInfo getProfile(
-            long profileId)
-            throws IOException,
-                   InterruptedException {
+        long profileId)
+        throws IOException,
+           InterruptedException {
 
         HttpRequest request =
-                HttpRequest
-                        .newBuilder()
-                        .uri(
-                                URI.create(
-                                        apiUrl
-                                        + "/api/profiles/"
-                                        + profileId
-                                )
-                        )
-                        .GET()
-                        .build();
+            HttpRequest
+                .newBuilder()
+    	        .uri(
+                    URI.create(
+                        apiUrl
+                        + "/api/profiles/"
+                        + profileId
+                    )
+                )
+                .GET()
+                .build();
 
         HttpResponse<String> response =
-                client.send(
-                        request,
-                        HttpResponse
-                                .BodyHandlers
-                                .ofString()
-                );
+            client.send(
+                request,
+                HttpResponse
+                    .BodyHandlers
+                    .ofString()
+            );
 
         if (
-                response.statusCode()
-                != 200
+            response.statusCode()
+            != 200
         ) {
 
             throw new IOException(
-                    "Failed to load profile "
-                    + profileId
+                "Failed to load profile "
+                + profileId
             );
         }
 
         String body =
-                response.body();
+            response.body();
 
         long id =
-                JsonUtils.extractLong(
-                        body,
-                        "id"
-                );
+            JsonUtils.extractLong(
+                body,
+                "id"
+            );
 
         String name =
-                JsonUtils.extractString(
-                        body,
-                        "name"
-                );
+            JsonUtils.extractString(
+                body,
+                "name"
+            );
 
         String softwareSlug =
-                JsonUtils.extractString(
-                        body,
-                        "software_slug"
-                );
+            JsonUtils.extractString(
+                body,
+                "software_slug"
+            );
+
+		String configuration =
+			JsonUtils.extractJson(
+				body,
+				"configuration"
+			);
+
+		String installerSlug = 
+			JsonUtils.extractString(
+                body,
+                "installer_slug"
+            );
+		
+		String metadata = 
+			JsonUtils.extractJson(
+                body,
+                "metadata"
+            );
+		
+		String configurationSchema = 
+			JsonUtils.extractJson(
+                body,
+                "configuration_schema"
+            );
 
         return new ProfileInfo(
                 id,
                 name,
                 softwareSlug,
-                body
+                configuration,
+				installerSlug,
+				metadata,
+				configurationSchema
         );
     }
 }

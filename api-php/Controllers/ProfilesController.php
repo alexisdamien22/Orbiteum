@@ -17,7 +17,10 @@ class ProfilesController
                     p.id,
                     p.name,
                     p.configuration,
-                    s.slug AS software_slug
+                    p.configuration_schema,
+                    s.slug AS software_slug,
+                    s.installer_slug,
+                    s.metadata
                 FROM installation_profiles p
                 LEFT JOIN server_software s
                     ON s.id = p.software_id
@@ -63,7 +66,9 @@ class ProfilesController
                     p.id,
                     p.name,
                     p.installation_type,
-                    s.slug AS software_slug
+                    p.configuration_schema,
+                    s.slug AS software_slug,
+                    s.installer_slug
                 FROM installation_profiles p
                 LEFT JOIN server_software s
                     ON s.id = p.software_id
