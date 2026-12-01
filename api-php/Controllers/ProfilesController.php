@@ -2,7 +2,7 @@
 
 require_once __DIR__ . '/../db.php';
 
-class JobsController
+class ProfilesController
 {
     public static function get(
         array $params
