@@ -9,51 +9,51 @@ public final class JsonUtils {
     }
 
     public static long extractLong(
-            String json,
-            String key) {
+        String json,
+        String key) {
 
         Pattern pattern =
-                Pattern.compile(
-                        "\""
-                        + Pattern.quote(key)
-                        + "\"\\s*:\\s*([0-9]+)"
-                );
+            Pattern.compile(
+                "\""
+                + Pattern.quote(key)
+                + "\"\\s*:\\s*([0-9]+)"
+            );
 
         Matcher matcher =
-                pattern.matcher(json);
+            pattern.matcher(json);
 
         if (!matcher.find()) {
 
             throw new IllegalArgumentException(
-                    "Missing or invalid JSON field: "
-                    + key
+                "Missing or invalid JSON field: "
+                + key
             );
         }
 
         return Long.parseLong(
-                matcher.group(1)
+            matcher.group(1)
         );
     }
 
     public static String extractString(
-            String json,
-            String key) {
+        String json,
+        String key) {
 
         Pattern pattern =
                 Pattern.compile(
-                        "\""
-                        + Pattern.quote(key)
-                        + "\"\\s*:\\s*\"([^\"]*)\""
+                    "\""
+                    + Pattern.quote(key)
+                    + "\"\\s*:\\s*\"([^\"]*)\""
                 );
 
         Matcher matcher =
-                pattern.matcher(json);
+            pattern.matcher(json);
 
         if (!matcher.find()) {
 
             throw new IllegalArgumentException(
-                    "Missing JSON field: "
-                    + key
+                "Missing JSON field: "
+                + key
             );
         }
 
@@ -61,18 +61,18 @@ public final class JsonUtils {
     }
 
     public static boolean containsNull(
-            String json,
-            String key) {
+        String json,
+        String key) {
 
         Pattern pattern =
                 Pattern.compile(
-                        "\""
-                        + Pattern.quote(key)
-                        + "\"\\s*:\\s*null"
+                    "\""
+                    + Pattern.quote(key)
+                    + "\"\\s*:\\s*null"
                 );
 
         return pattern
-                .matcher(json)
-                .find();
+            .matcher(json)
+            .find();
     }
 }

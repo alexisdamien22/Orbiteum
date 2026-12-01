@@ -1,5 +1,7 @@
 package com.alexisdamien22.servermanager.agent;
 
+import com.alexisdamien22.servermanager.download.DownloadJobConfiguration;
+
 public class JobInfo {
 
     private final long id;
@@ -12,18 +14,22 @@ public class JobInfo {
 
     private final String status;
 
+    private final DownloadJobConfiguration configuration;
+
     public JobInfo(
-            long id,
-            Long hostId,
-            Long serverId,
-            String installationType,
-            String status) {
+        long id,
+        Long hostId,
+        Long serverId,
+        String installationType,
+        String status,
+        DownloadJobConfiguration configuration) {
 
         this.id = id;
         this.hostId = hostId;
         this.serverId = serverId;
         this.installationType = installationType;
         this.status = status;
+        this.configuration = configuration;
     }
 
     public long getId() {
@@ -44,5 +50,9 @@ public class JobInfo {
 
     public String getStatus() {
         return status;
+    }
+
+    public DownloadJobConfiguration getConfiguration() {
+        return configuration;
     }
 }

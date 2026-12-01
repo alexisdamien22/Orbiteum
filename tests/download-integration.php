@@ -34,48 +34,39 @@ function assertTrue(
 
 echo "Waiting for manager startup...\n";
 
-sleep(15);
+sleep(10);
 
-echo "Creating host...\n";
+$hostId = (int) $pdo->query(
+    "
+    INSERT INTO hosts
+    (
+        name,
+        type,
+        hostname,
+        connection_type
+    )
+    VALUES
+    (
+        'Download Test',
+        'local',
+        'localhost',
+        'local'
+    )
+    RETURNING id
+    "
+)->fetchColumn();
 
-$statement =
-    $pdo->prepare(
-        '
-        INSERT INTO hosts
-        (
-            name,
-            type,
-            hostname,
-            connection_type
-        )
-        VALUES
-        (
-            :name,
-            :type,
-            :hostname,
-            :connection_type
-        )
-        RETURNING id
-        '
-    );
+$configuration = json_encode([
+    'url' =>
+        'https://httpbin.org/robots.txt',
 
-$statement->execute([
-    'name' => 'Polling Test Host',
-    'type' => 'local',
-    'hostname' => 'localhost',
-    'connection_type' => 'local'
+    'destination' =>
+        'downloads/robots.txt'
 ]);
 
-$hostId =
-    (int) $statement->fetchColumn();
-
-echo "Host created: $hostId\n";
-
-echo "Creating installation job...\n";
-
 $statement =
     $pdo->prepare(
-        '
+        "
         INSERT INTO installation_jobs
         (
             host_id,
@@ -85,23 +76,22 @@ $statement =
         VALUES
         (
             :host_id,
-            :installation_type,
+            'automatic',
             :configuration
         )
         RETURNING id
-        '
+        "
     );
 
 $statement->execute([
     'host_id' => $hostId,
-    'installation_type' => 'automatic',
-    'configuration' => '{}'
+    'configuration' => $configuration
 ]);
 
 $jobId =
     (int) $statement->fetchColumn();
 
-echo "Job created: $jobId\n";
+echo "Created job $jobId\n";
 
 $completed = false;
 
@@ -109,43 +99,48 @@ for ($i = 0; $i < 60; $i++) {
 
     $statement =
         $pdo->prepare(
-            '
+            "
             SELECT
                 status,
-                started_at,
-                completed_at
+                error_message
             FROM installation_jobs
             WHERE id = :id
-            '
+            "
         );
 
     $statement->execute([
         'id' => $jobId
     ]);
 
-    $job =
+    $row =
         $statement->fetch(
             PDO::FETCH_ASSOC
         );
 
-    if (
-        $job !== false &&
-        $job['status'] === 'completed'
-    ) {
+    $status =
+        $row['status'];
 
-        assertTrue(
-            !empty(
-                $job['started_at']
-            ),
-            'Job started'
-        );
+    $error =
+        $row['error_message'];
 
-        assertTrue(
-            !empty(
-                $job['completed_at']
-            ),
-            'Job completed'
+    echo "Status: $status";
+
+    if (!empty($error)) {
+
+        echo " | Error: $error";
+    }
+
+    echo "\n";
+
+    if ($status === 'failed') {
+
+        throw new RuntimeException(
+            'Job failed: '
+            . $error
         );
+    }
+
+    if ($status === 'completed') {
 
         $completed = true;
 
@@ -157,7 +152,5 @@ for ($i = 0; $i < 60; $i++) {
 
 assertTrue(
     $completed,
-    'Manager discovered and executed job'
+    'Job completed'
 );
-
-echo "\nPolling integration test passed.\n";

@@ -1,5 +1,6 @@
 package com.alexisdamien22.servermanager.agent;
 
+import com.alexisdamien22.servermanager.download.DownloadJobConfiguration;
 import com.alexisdamien22.servermanager.util.JsonUtils;
 
 import java.io.IOException;
@@ -21,103 +22,127 @@ public class AgentJobService {
     private final HttpClient client;
 
     public AgentJobService(
-            String apiUrl,
-            AgentInfo agentInfo) {
+        String apiUrl,
+        AgentInfo agentInfo) {
 
         this.apiUrl = apiUrl;
         this.agentInfo = agentInfo;
 
         this.client =
-                HttpClient
-                        .newHttpClient();
+            HttpClient
+                .newHttpClient();
     }
 
     public Optional<JobInfo> claimJob()
             throws IOException,
-                   InterruptedException {
+                InterruptedException {
 
         HttpRequest request =
-                HttpRequest
-                        .newBuilder()
-                        .uri(
-                                URI.create(
-                                        apiUrl
-                                        + "/api/agents/jobs/claim"
-                                )
-                        )
-                        .header(
-                                "Authorization",
-                                "Bearer "
-                                + agentInfo.getToken()
-                        )
-                        .POST(
-                                HttpRequest
-                                        .BodyPublishers
-                                        .noBody()
-                        )
-                        .build();
+            HttpRequest
+                .newBuilder()
+                .uri(
+                    URI.create(
+                        apiUrl
+                        + "/api/agents/jobs/claim"
+                    )
+                )
+                .header(
+                    "Authorization",
+                    "Bearer "
+                    + agentInfo.getToken()
+                )
+                .POST(
+                    HttpRequest
+                        .BodyPublishers
+                        .noBody()
+                )
+                .build();
 
         HttpResponse<String> response =
-                client.send(
-                        request,
-                        HttpResponse
-                                .BodyHandlers
-                                .ofString()
-                );
+            client.send(
+                request,
+                HttpResponse
+                    .BodyHandlers
+                    .ofString()
+            );
 
         if (
-                response.statusCode()
-                != 200
+            response.statusCode()
+            != 200
         ) {
 
             throw new IOException(
-                    "Job claim failed: "
-                    + response.statusCode()
+                "Job claim failed: "
+                + response.statusCode()
             );
         }
 
         String body =
-                response.body();
+            response.body();
+		
+		System.out.println(
+			"Claim response: "
+			+ body
+		);
 
         if (
-                JsonUtils.containsNull(
-                        body,
-                        "job"
-                )
+            JsonUtils.containsNull(
+                body,
+                "job"
+            )
         ) {
 
             return Optional.empty();
         }
 
         long id =
-                JsonUtils.extractLong(
-                        body,
-                        "id"
-                );
+            JsonUtils.extractLong(
+                body,
+                "id"
+            );
 
         String status =
-                JsonUtils.extractString(
-                        body,
-                        "status"
-                );
+            JsonUtils.extractString(
+            	body,
+                "status"
+            );
 
         String installationType =
-                JsonUtils.extractString(
-                        body,
-                        "installation_type"
-                );
+            JsonUtils.extractString(
+                body,
+                "installation_type"
+            );
+		
+		String url =
+			JsonUtils.extractString(
+				body,
+				"url"
+			).replace("\\/", "/");
+
+		String destination =
+			JsonUtils.extractString(
+				body,
+				"destination"
+			).replace("\\/", "/");
+		
+		DownloadJobConfiguration configuration =
+			new DownloadJobConfiguration(
+				url,
+				destination
+			);
 
         JobInfo job =
-                new JobInfo(
-                        id,
-                        null,
-                        null,
-                        installationType,
-                        status
-                );
+            new JobInfo(
+                id,
+                null,
+                null,
+                installationType,
+                status,
+				configuration
+            );
 
         return Optional.of(
-                job
+            job
         );
     }
 
