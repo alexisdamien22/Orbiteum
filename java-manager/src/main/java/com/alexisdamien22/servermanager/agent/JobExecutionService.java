@@ -2,7 +2,6 @@ package com.alexisdamien22.servermanager.agent;
 
 import com.alexisdamien22.servermanager.download.DownloadJobConfiguration;
 import com.alexisdamien22.servermanager.download.DownloadService;
-import com.alexisdamien22.servermanager.util.JsonUtils;
 
 import java.nio.file.Path;
 
@@ -38,12 +37,9 @@ public class JobExecutionService {
             );
 
 
-            DownloadJobConfiguration
-                configuration =
-                JsonUtils
-                    .parseDownloadJobConfiguration(
-                        job.getConfiguration()
-                    );
+            DownloadJobConfiguration configuration =
+                job.getConfiguration();
+
             
             System.out.println(
                 "URL = "

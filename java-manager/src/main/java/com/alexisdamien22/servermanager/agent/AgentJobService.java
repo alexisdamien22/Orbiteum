@@ -1,5 +1,6 @@
 package com.alexisdamien22.servermanager.agent;
 
+import com.alexisdamien22.servermanager.download.DownloadJobConfiguration;
 import com.alexisdamien22.servermanager.util.JsonUtils;
 
 import java.io.IOException;
@@ -112,11 +113,23 @@ public class AgentJobService {
                 "installation_type"
             );
 		
-		String configuration =
-        	JsonUtils.extractObject(
-                body,
-                "configuration"
-        	);
+		String url =
+			JsonUtils.extractString(
+				body,
+				"url"
+			).replace("\\/", "/");
+
+		String destination =
+			JsonUtils.extractString(
+				body,
+				"destination"
+			).replace("\\/", "/");
+		
+		DownloadJobConfiguration configuration =
+			new DownloadJobConfiguration(
+				url,
+				destination
+			);
 
         JobInfo job =
             new JobInfo(

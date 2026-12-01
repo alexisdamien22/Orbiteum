@@ -1,7 +1,5 @@
 package com.alexisdamien22.servermanager.util;
 
-import com.alexisdamien22.servermanager.download.DownloadJobConfiguration;
-
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -76,52 +74,5 @@ public final class JsonUtils {
         return pattern
             .matcher(json)
             .find();
-    }
-
-    public static DownloadJobConfiguration
-    parseDownloadJobConfiguration(
-        String json) {
-
-        String url =
-            extractString(
-                json,
-                "url"
-            );
-
-        String destination =
-            extractString(
-                json,
-                "destination"
-            );
-
-        return new DownloadJobConfiguration(
-            url,
-            destination
-        );
-    }
-
-    public static String extractObject(
-        String json,
-        String key) {
-
-        Pattern pattern =
-            Pattern.compile(
-                "\""
-                + Pattern.quote(key)
-                + "\"\\s*:\\s*(\\{.*\\})"
-            );
-
-        Matcher matcher =
-            pattern.matcher(json);
-
-        if (!matcher.find()) {
-
-            throw new IllegalArgumentException(
-                "Missing JSON object: "
-                + key
-            );
-        }
-
-        return matcher.group(1);
     }
 }
