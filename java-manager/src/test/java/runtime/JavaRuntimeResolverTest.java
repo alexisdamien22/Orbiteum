@@ -32,18 +32,18 @@ class JavaRuntimeResolverTest {
     void shouldRejectImpossibleVersion() {
 
         JavaRuntimeResolver resolver =
-                new JavaRuntimeResolver();
+            new JavaRuntimeResolver();
 
         RuntimeRequirement requirement =
-                new RuntimeRequirement(
-                        "java",
-                        999
-                );
+            new RuntimeRequirement(
+                "java",
+                999
+            );
 
         assertThrows(
                 IllegalStateException.class,
                 () -> resolver.resolve(
-                        requirement
+                    requirement
                 )
         );
     }
