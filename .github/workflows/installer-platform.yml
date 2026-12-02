@@ -197,12 +197,12 @@ jobs:
       - name: Verify Installation Directories
         run: |
           for DIR in \
-            servers/paper-test \
-            servers/paper-latest-test \
-            servers/paper-26-test
+            java-manager/servers/paper-test \
+            java-manager/servers/paper-latest-test \
+            java-manager/servers/paper-26-test
           do
             echo "Checking $DIR"
-          
+
             test -d "$DIR"
           done
 
