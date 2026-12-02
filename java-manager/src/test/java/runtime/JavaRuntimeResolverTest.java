@@ -1,5 +1,6 @@
 package runtime;
 
+import com.alexisdamien22.servermanager.runtime.RuntimeInfo;
 import com.alexisdamien22.servermanager.runtime.RuntimeRequirement;
 import com.alexisdamien22.servermanager.runtime.java.JavaRuntimeResolver;
 import org.junit.jupiter.api.Test;
@@ -29,7 +30,8 @@ class JavaRuntimeResolverTest {
     }
 
     @Test
-    void shouldRejectImpossibleVersion() {
+    void shouldReturnNullWhenVersionIsTooOld()
+        throws Exception {
 
         JavaRuntimeResolver resolver =
             new JavaRuntimeResolver();
@@ -40,11 +42,13 @@ class JavaRuntimeResolverTest {
                 999
             );
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> resolver.resolve(
-                    requirement
-                )
+        RuntimeInfo runtime =
+            resolver.resolve(
+                requirement
+            );
+
+        assertNull(
+            runtime
         );
     }
 }
