@@ -274,6 +274,15 @@ function runPaperInstallerTest(
     $serverProperties =
         $installPath
         . '/server.properties';
+    
+    echo "Expected jar: $paperJar\n";
+
+    $found = shell_exec(
+        "find . -name paper.jar"
+    );
+
+    echo "Found jars:\n";
+    echo $found . "\n";
 
     assertTrue(
         file_exists(
