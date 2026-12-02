@@ -19,7 +19,9 @@ class ServerSoftwareController
                     name,
                     slug,
                     provider,
-                    description
+                    description,
+                    installer_slug,
+                    metadata
                 FROM server_software
                 ORDER BY name
                 "
@@ -47,7 +49,9 @@ class ServerSoftwareController
                     name,
                     slug,
                     provider,
-                    description
+                    description,
+                    installer_slug,
+                    metadata
                 FROM server_software
                 WHERE id = :id
                 "

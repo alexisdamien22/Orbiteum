@@ -5,9 +5,9 @@ import com.alexisdamien22.servermanager.installer.minecraft.paper.PaperInstaller
 public class InstallerFactory {
 
     public Installer create(
-        String softwareSlug) {
+        String installerSlug) {
 
-        return switch (softwareSlug) {
+        return switch (installerSlug) {
 
             case "paper" ->
                 new PaperInstaller();
@@ -15,7 +15,7 @@ public class InstallerFactory {
             default ->
                 throw new IllegalArgumentException(
                     "Unknown software: "
-                    + softwareSlug
+                    + installerSlug
                 );
         };
     }

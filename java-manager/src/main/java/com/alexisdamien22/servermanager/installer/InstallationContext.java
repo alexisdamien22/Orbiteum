@@ -1,26 +1,29 @@
 package com.alexisdamien22.servermanager.installer;
 
+import com.alexisdamien22.servermanager.profile.ProfileInfo;
+
 import java.nio.file.Path;
 
 public class InstallationContext {
 
     private final Path installPath;
 
-    private final String configuration;
+    private final ProfileInfo profile;
 
     public InstallationContext(
             Path installPath,
-            String configuration) {
+            ProfileInfo profile) {
 
         this.installPath = installPath;
-        this.configuration = configuration;
+        this.profile = profile;
     }
 
     public Path getInstallPath() {
         return installPath;
     }
 
-    public String getConfiguration() {
-        return configuration;
+    public ProfileInfo getProfile() {
+
+        return profile;
     }
 }

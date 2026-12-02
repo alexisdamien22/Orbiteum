@@ -50,7 +50,7 @@ public class JobExecutionService {
 
             Installer installer =
                     installerFactory.create(
-                            profile.getSoftwareSlug()
+                            profile.getInstallerSlug()
                     );
 
             String installPath =
@@ -64,9 +64,9 @@ public class JobExecutionService {
                     Path.of(
                         installPath
                     ),
-                    job.getConfiguration()
+                    profile
                 )
-            );
+        	);
 
             jobService.completeJob(
                     job.getId()
