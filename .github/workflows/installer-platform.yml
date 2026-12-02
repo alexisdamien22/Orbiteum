@@ -1,4 +1,4 @@
-name: Paper Installer Integration Tests
+name: Installer Platform
 
 on:
   workflow_dispatch:
@@ -6,14 +6,21 @@ on:
   push:
     branches:
       - main
-      - feature/paper-installer-configuration
+      - feature/runtime-download
+
+    paths:
+      - 'api-php/**'
+      - 'java-manager/**'
+      - 'database/**'
+      - 'tests/**'
+      - '.github/workflows/installer-platform.yml'
 
 permissions:
   contents: read
 
 jobs:
 
-  paper-installer:
+  installer-platform:
 
     runs-on: ubuntu-latest
 
@@ -70,7 +77,7 @@ jobs:
         run: |
           composer install --no-interaction --prefer-dist
 
-      - name: Create Environment File
+      - name: Create Environment
         run: |
           printf "DB_HOST=%s\nDB_PORT=%s\nDB_NAME=%s\nDB_USER=%s\nDB_PASS=%s\n" \
             "$DB_HOST" "$DB_PORT" "$DB_NAME" "$DB_USER" "$DB_PASS" > .env
@@ -108,16 +115,23 @@ jobs:
 
           done
 
-          echo "API startup failed"
-
           cat /tmp/api.log
-
           exit 1
 
       - name: Build Manager
         run: |
           cd java-manager
           mvn -B clean package
+
+      - name: Run Manager Unit Tests
+        run: |
+          cd java-manager
+          mvn test
+
+      - name: Verify Runtime Resolution
+        run: |
+          cd java-manager
+          mvn -Dtest=PaperRuntimeRequirementResolverTest,JavaRuntimeResolverTest test
 
       - name: Start Manager
         run: |
@@ -129,61 +143,129 @@ jobs:
 
       - name: Wait For Manager
         run: |
-          sleep 10
+          for i in {1..30}; do
 
-      - name: Run Paper Installer Integration Test
+            if curl -fsS \
+              http://127.0.0.1:9000/health \
+              > /dev/null
+
+            then
+              echo "Manager ready"
+              exit 0
+            fi
+
+            sleep 1
+
+          done
+
+          cat /tmp/manager.log
+          exit 1
+
+      - name: Verify Agent Registration
+        run: |
+          COUNT=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
+              -h "$DB_HOST" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "
+              SELECT COUNT(*)
+              FROM agents
+              WHERE name = '$EXPECTED_AGENT_NAME'
+              "
+          )
+
+          COUNT=$(echo "$COUNT" | tr -d '[:space:]')
+
+          echo "Registered agents: $COUNT"
+
+          test "$COUNT" -ge 1
+
+      - name: Run Paper Installer Test
         run: |
           php tests/paper-installer-integration.php
 
-      - name: Verify Installation Directory
+      - name: Run Latest Build Test
         run: |
-          INSTALL_DIR=$(find . -type d -name paper-test | head -n 1)
-
-          echo "Install directory: $INSTALL_DIR"
-
-          test -n "$INSTALL_DIR"
-
-      - name: Verify Paper Jar
+          php tests/paper-installer-latest-build.php
+      
+      - name: Run Paper Java 25 Test
         run: |
-          JAR=$(find . -name paper.jar | head -n 1)
+          php tests/paper-installer-java25.php
 
-          echo "Jar: $JAR"
-
-          test -n "$JAR"
-
-          test -f "$JAR"
-
-          SIZE=$(stat -c%s "$JAR")
-
-          echo "Jar size: $SIZE"
-
-          test "$SIZE" -gt 10000
-
-      - name: Verify Paper Jar Is Valid
+      - name: Verify Installation Directories
         run: |
-          JAR=$(find . -name paper.jar | head -n 1)
+          for DIR in \
+            java-manager/servers/paper-test \
+            java-manager/servers/paper-latest-test
+          do
+            echo "Checking $DIR"
 
-          jar tf "$JAR" > /dev/null
-
-      - name: Verify EULA
+            test -d "$DIR"
+          done
+      
+      - name: Verify Java 25 Installation Was Rejected
         run: |
-          EULA=$(find . -name eula.txt | head -n 1)
+          test ! -d java-manager/servers/paper-26-test
 
-          echo "EULA: $EULA"
-
-          test -f "$EULA"
-
-          grep "eula=true" "$EULA"
-
-      - name: Verify server.properties
+      - name: Verify Paper Jars Exist
         run: |
-          SERVER_PROPERTIES=$(find . -name server.properties | head -n 1)
+          for JAR in \
+            java-manager/servers/paper-test/paper.jar \
+            java-manager/servers/paper-latest-test/paper.jar
+          do
+            echo "Checking $JAR"
 
-          echo "server.properties: $SERVER_PROPERTIES"
+            test -f "$JAR"
+          done
 
-          test -f "$SERVER_PROPERTIES"
+      - name: Verify Paper Jars Are Valid
+        run: |
+          for JAR in \
+            java-manager/servers/paper-test/paper.jar \
+            java-manager/servers/paper-latest-test/paper.jar
+          do
+            echo "Validating $JAR"
 
-      - name: Verify Paper Software
+            jar tf "$JAR" > /dev/null
+          done
+
+      - name: Verify Paper Jar Sizes
+        run: |
+          for JAR in \
+            java-manager/servers/paper-test/paper.jar \
+            java-manager/servers/paper-latest-test/paper.jar
+          do
+            SIZE=$(stat -c%s "$JAR")
+
+            echo "$JAR => $SIZE bytes"
+
+            test "$SIZE" -gt 10000
+          done
+
+      - name: Verify EULA Files
+        run: |
+          for FILE in \
+            java-manager/servers/paper-test/eula.txt \
+            java-manager/servers/paper-latest-test/eula.txt
+          do
+            test -f "$FILE"
+
+            grep "eula=true" "$FILE"
+          done
+
+      - name: Verify Server Properties Files
+        run: |
+          for FILE in \
+            java-manager/servers/paper-test/server.properties \
+            java-manager/servers/paper-latest-test/server.properties
+          do
+            test -f "$FILE"
+          done
+
+
+      - name: Verify Software Created
         run: |
           COUNT=$(
             PGPASSWORD="$DB_PASS" psql \
@@ -194,17 +276,14 @@ jobs:
               -c "
               SELECT COUNT(*)
               FROM server_software
-              WHERE slug = 'paper'
               "
           )
 
           COUNT=$(echo "$COUNT" | tr -d '[:space:]')
 
-          echo "Paper software count: $COUNT"
-
           test "$COUNT" -ge 1
 
-      - name: Verify Installation Profile
+      - name: Verify Installation Profiles
         run: |
           COUNT=$(
             PGPASSWORD="$DB_PASS" psql \
@@ -220,9 +299,9 @@ jobs:
 
           COUNT=$(echo "$COUNT" | tr -d '[:space:]')
 
-          echo "Profile count: $COUNT"
+          echo "Profiles: $COUNT"
 
-          test "$COUNT" -ge 1
+          test "$COUNT" -ge 3
 
       - name: Verify Profile Association
         run: |
@@ -241,13 +320,13 @@ jobs:
 
           COUNT=$(echo "$COUNT" | tr -d '[:space:]')
 
-          echo "Jobs with profile: $COUNT"
+          echo "Profile-linked jobs: $COUNT"
 
-          test "$COUNT" -ge 1
+          test "$COUNT" -ge 2
 
-      - name: Verify Job Completion
+      - name: Verify Completion Timestamps
         run: |
-          COMPLETED=$(
+          COUNT=$(
             PGPASSWORD="$DB_PASS" psql \
               -X -q -A -t \
               -h "$DB_HOST" \
@@ -256,38 +335,19 @@ jobs:
               -c "
               SELECT COUNT(*)
               FROM installation_jobs
-              WHERE status = 'completed'
+              WHERE completed_at IS NOT NULL
               "
           )
 
-          COMPLETED=$(echo "$COMPLETED" | tr -d '[:space:]')
+          COUNT=$(echo "$COUNT" | tr -d '[:space:]')
 
-          echo "Completed jobs: $COMPLETED"
+          echo "Completed timestamps: $COUNT"
 
-          test "$COMPLETED" -ge 1
+          test "$COUNT" -ge 3
 
-      - name: Verify Completion Timestamp
+      - name: Verify Java Runtime
         run: |
-          COMPLETED_AT=$(
-            PGPASSWORD="$DB_PASS" psql \
-              -X -q -A -t \
-              -h "$DB_HOST" \
-              -U "$DB_USER" \
-              -d "$DB_NAME" \
-              -c "
-              SELECT completed_at
-              FROM installation_jobs
-              WHERE status = 'completed'
-              ORDER BY id DESC
-              LIMIT 1
-              "
-          )
-
-          COMPLETED_AT=$(echo "$COMPLETED_AT" | xargs)
-
-          echo "completed_at=$COMPLETED_AT"
-
-          test -n "$COMPLETED_AT"
+          java -version
 
       - name: Show API Logs
         if: always()

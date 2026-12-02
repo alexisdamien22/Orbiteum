@@ -4,6 +4,10 @@ import com.alexisdamien22.servermanager.download.DownloadService;
 import com.alexisdamien22.servermanager.installer.InstallationContext;
 import com.alexisdamien22.servermanager.installer.Installer;
 import com.alexisdamien22.servermanager.profile.ProfileInfo;
+import com.alexisdamien22.servermanager.runtime.RuntimeInfo;
+import com.alexisdamien22.servermanager.runtime.RuntimeRequirement;
+import com.alexisdamien22.servermanager.runtime.java.JavaRuntimeResolver;
+import com.alexisdamien22.servermanager.runtime.java.PaperRuntimeRequirementResolver;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +19,11 @@ public class PaperInstaller
 
     private final DownloadService downloadService;
 
+	private final JavaRuntimeResolver runtimeResolver;
+
+	private final PaperRuntimeRequirementResolver
+        runtimeRequirementResolver;
+
     public PaperInstaller() {
 
         this.apiClient =
@@ -22,6 +31,12 @@ public class PaperInstaller
 
         this.downloadService =
             new DownloadService();
+
+		this.runtimeResolver =
+        	new JavaRuntimeResolver();
+
+		this.runtimeRequirementResolver =
+			new PaperRuntimeRequirementResolver();
     }
 
     @Override
@@ -52,6 +67,21 @@ public class PaperInstaller
 				"Requested build: "
 				+ requestedBuild
 			);
+		
+		RuntimeRequirement requirement =
+			runtimeRequirementResolver.resolve(
+				minecraftVersion
+			);
+
+		RuntimeInfo runtime =
+			runtimeResolver.resolve(
+				requirement
+			);
+
+		System.out.println(
+			"Using Java "
+			+ runtime.getVersion()
+		);
 
         Path installPath =
         configuration.getInstallPath();
