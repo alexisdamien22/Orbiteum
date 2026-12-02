@@ -6,7 +6,7 @@ on:
   push:
     branches:
       - main
-      - feature/runtime-download
+      - feature/runtimes-download
 
     paths:
       - 'api-php/**'
