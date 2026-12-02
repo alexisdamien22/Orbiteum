@@ -77,21 +77,36 @@ $softwareStatement =
             game_id,
             name,
             slug,
-            provider
+            provider,
+            installer_slug,
+            metadata
         )
         VALUES
         (
             :game_id,
-            'Paper',
-            'paper',
-            'PaperMC'
+            :name,
+            :slug,
+            :provider,
+            :installer_slug,
+            CAST(:metadata AS JSONB)
         )
         RETURNING id
         "
     );
 
 $softwareStatement->execute([
-    'game_id' => $gameId
+    'game_id' => $gameId,
+    'name' => 'Paper',
+    'slug' => 'paper',
+    'provider' => 'PaperMC',
+
+    'installer_slug' => 'paper',
+
+    'metadata' => json_encode([
+        'runtime' => 'java',
+        'supportsPlugins' => true,
+        'supportsMods' => false
+    ])
 ]);
 
 $softwareId =
@@ -114,7 +129,8 @@ $profileStatement =
             game_id,
             software_id,
             installation_type,
-            configuration
+            configuration,
+            configuration_schema
         )
         VALUES
         (
@@ -122,7 +138,8 @@ $profileStatement =
             :game_id,
             :software_id,
             'automatic',
-            :configuration
+            CAST(:configuration AS JSONB),
+            CAST(:configuration_schema AS JSONB)
         )
         RETURNING id
         "
@@ -130,8 +147,25 @@ $profileStatement =
 
 $profileStatement->execute([
     'game_id' => $gameId,
+
     'software_id' => $softwareId,
-    'configuration' => $profileConfiguration
+
+    'configuration' => $profileConfiguration,
+
+    'configuration_schema' => json_encode([
+        'minecraftVersion' => [
+            'type' => 'string',
+            'required' => true
+        ],
+        'build' => [
+            'type' => 'string',
+            'required' => true
+        ],
+        'installPath' => [
+            'type' => 'string',
+            'required' => true
+        ]
+    ])
 ]);
 
 $profileId =
