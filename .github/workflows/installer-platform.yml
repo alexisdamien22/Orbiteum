@@ -204,6 +204,10 @@ jobs:
 
             test -d "$DIR"
           done
+      
+      - name: Verify Java 25 Installation Was Rejected
+        run: |
+          test ! -d java-manager/servers/paper-26-test
 
       - name: Verify Paper Jars Exist
         run: |
