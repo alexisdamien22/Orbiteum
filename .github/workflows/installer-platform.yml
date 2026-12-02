@@ -198,8 +198,7 @@ jobs:
         run: |
           for DIR in \
             java-manager/servers/paper-test \
-            java-manager/servers/paper-latest-test \
-            java-manager/servers/paper-26-test
+            java-manager/servers/paper-latest-test
           do
             echo "Checking $DIR"
 
