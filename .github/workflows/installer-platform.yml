@@ -212,9 +212,8 @@ jobs:
       - name: Verify Paper Jars Exist
         run: |
           for JAR in \
-            servers/paper-test/paper.jar \
-            servers/paper-latest-test/paper.jar \
-            servers/paper-26-test/paper.jar
+            java-manager/servers/paper-test/paper.jar \
+            java-manager/servers/paper-latest-test/paper.jar
           do
             echo "Checking $JAR"
 
@@ -224,9 +223,8 @@ jobs:
       - name: Verify Paper Jars Are Valid
         run: |
           for JAR in \
-            servers/paper-test/paper.jar \
-            servers/paper-latest-test/paper.jar \
-            servers/paper-26-test/paper.jar
+            java-manager/servers/paper-test/paper.jar \
+            java-manager/servers/paper-latest-test/paper.jar
           do
             echo "Validating $JAR"
 
@@ -236,9 +234,8 @@ jobs:
       - name: Verify Paper Jar Sizes
         run: |
           for JAR in \
-            servers/paper-test/paper.jar \
-            servers/paper-latest-test/paper.jar \
-            servers/paper-26-test/paper.jar
+            java-manager/servers/paper-test/paper.jar \
+            java-manager/servers/paper-latest-test/paper.jar
           do
             SIZE=$(stat -c%s "$JAR")
 
@@ -250,9 +247,8 @@ jobs:
       - name: Verify EULA Files
         run: |
           for FILE in \
-            servers/paper-test/eula.txt \
-            servers/paper-latest-test/eula.txt \
-            servers/paper-26-test/eula.txt
+            java-manager/servers/paper-test/eula.txt \
+            java-manager/servers/paper-latest-test/eula.txt
           do
             test -f "$FILE"
 
@@ -262,9 +258,8 @@ jobs:
       - name: Verify Server Properties Files
         run: |
           for FILE in \
-            servers/paper-test/server.properties \
-            servers/paper-latest-test/server.properties \
-            servers/paper-26-test/server.properties
+            java-manager/servers/paper-test/server.properties \
+            java-manager/servers/paper-latest-test/server.properties
           do
             test -f "$FILE"
           done
