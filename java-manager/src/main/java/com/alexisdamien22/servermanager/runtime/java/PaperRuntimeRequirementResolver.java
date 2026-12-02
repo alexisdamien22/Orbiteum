@@ -8,62 +8,62 @@ public class PaperRuntimeRequirementResolver {
             String minecraftVersion) {
 
         if (
-                minecraftVersion.startsWith(
-                        "26."
-                )
+            minecraftVersion.startsWith(
+                "26."
+            )
         ) {
 
             return new RuntimeRequirement(
-                    "java",
-                    25
+                "java",
+                25
             );
         }
 
         if (
-                minecraftVersion.startsWith(
-                        "1.20"
-                ) ||
-                minecraftVersion.startsWith(
-                        "1.21"
-                )
+            minecraftVersion.startsWith(
+                "1.20"
+            ) ||
+            minecraftVersion.startsWith(
+                "1.21"
+            )
         ) {
 
             return new RuntimeRequirement(
-                    "java",
-                    21
+                "java",
+                21
             );
         }
 
         if (
-                minecraftVersion.startsWith(
-                        "1.18"
-                ) ||
-                minecraftVersion.startsWith(
-                        "1.19"
-                )
+            minecraftVersion.startsWith(
+                "1.18"
+            ) ||
+            minecraftVersion.startsWith(
+                "1.19"
+            )
         ) {
 
             return new RuntimeRequirement(
-                    "java",
-                    17
+                "java",
+                17
             );
         }
 
         if (
-                minecraftVersion.startsWith(
-                        "1.17"
-                )
+            minecraftVersion.startsWith(
+                "1.17"
+            )
         ) {
 
             return new RuntimeRequirement(
-                    "java",
-                    16
+                "java",
+                16
             );
         }
 
         return new RuntimeRequirement(
-                "java",
-                8
+            "java",
+            8
         );
     }
 }

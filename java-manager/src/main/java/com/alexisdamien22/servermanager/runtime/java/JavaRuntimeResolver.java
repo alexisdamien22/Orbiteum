@@ -15,67 +15,63 @@ public class JavaRuntimeResolver
 
     @Override
     public RuntimeInfo resolve(
-            RuntimeRequirement requirement)
-            throws Exception {
+        RuntimeRequirement requirement)
+        throws Exception {
 
         Process process =
-                new ProcessBuilder(
-                        "java",
-                        "-version"
-                )
-                .redirectErrorStream(true)
-                .start();
+            new ProcessBuilder(
+                "java",
+                "-version"
+            )
+            .redirectErrorStream(true)
+            .start();
 
         BufferedReader reader =
-                new BufferedReader(
-                        new InputStreamReader(
-                                process.getInputStream()
-                        )
-                );
+            new BufferedReader(
+                new InputStreamReader(
+                    process.getInputStream()
+                )
+            );
 
         String line =
-                reader.readLine();
+            reader.readLine();
 
         if (line == null) {
 
-            throw new IllegalStateException(
-                    "Unable to identify Java runtime"
-            );
+            return null;
         }
 
         Matcher matcher =
-                Pattern.compile("\"(\\d+)")
-                        .matcher(line);
+            Pattern.compile(
+                "\"(\\d+)"
+            )
+            .matcher(
+                line
+            );
 
         if (!matcher.find()) {
 
-            throw new IllegalStateException(
-                    "Cannot parse Java version"
-            );
+            return null;
         }
 
         int version =
-                Integer.parseInt(
-                        matcher.group(1)
-                );
+            Integer.parseInt(
+                matcher.group(1)
+            );
 
         if (
-                version
-                < requirement.getMinimumVersion()
+            version
+            < requirement.getMinimumVersion()
         ) {
 
-            throw new IllegalStateException(
-                    "Java "
-                    + requirement.getMinimumVersion()
-                    + " required, found "
-                    + version
-            );
+            return null;
         }
 
         return new RuntimeInfo(
-                "java",
-                version,
-                Path.of("java")
+            "java",
+            version,
+            Path.of(System.getProperty("java.home")),
+            Path.of("java")
         );
     }
 }

@@ -12,8 +12,8 @@ public class JavaRuntimeProvider
 
     @Override
     public RuntimeInfo install(
-        RuntimeRequirement requirement)
-        throws Exception {
+            RuntimeRequirement requirement)
+            throws Exception {
 
         Path runtimeDirectory =
             Path.of(
@@ -22,22 +22,30 @@ public class JavaRuntimeProvider
                 + requirement.getMinimumVersion()
             );
 
+        Path binDirectory =
+            runtimeDirectory.resolve(
+                "bin"
+            );
+
         Files.createDirectories(
-            runtimeDirectory
+            binDirectory
         );
 
+        Path executable =
+            binDirectory.resolve(
+                "java"
+            );
+
         Files.writeString(
-            runtimeDirectory.resolve(
-                "runtime.txt"
-            ),
-            "Mock Java Runtime "
-            + requirement.getMinimumVersion()
+            executable,
+            "mock-java-runtime"
         );
 
         return new RuntimeInfo(
             "java",
             requirement.getMinimumVersion(),
-            runtimeDirectory
+            runtimeDirectory,
+            executable
         );
     }
 }

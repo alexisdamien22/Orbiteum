@@ -10,34 +10,42 @@ public class RuntimeRegistry {
     public RuntimeRegistry() {
 
         this.runtimesDirectory =
-            Path.of(
-                "runtimes"
-            );
+                Path.of(
+                        "runtimes"
+                );
     }
 
     public RuntimeInfo findRuntime(
-        RuntimeRequirement requirement) {
+            RuntimeRequirement requirement) {
 
         Path runtimeDirectory =
-            runtimesDirectory.resolve(
-                requirement.getType()
-                + "-"
-                + requirement.getMinimumVersion()
-            );
+                runtimesDirectory.resolve(
+                        requirement.getType()
+                        + "-"
+                        + requirement.getMinimumVersion()
+                );
 
         if (
-            Files.exists(
-                runtimeDirectory
-            )
+                !Files.exists(
+                        runtimeDirectory
+                )
         ) {
 
-            return new RuntimeInfo(
-                requirement.getType(),
-                requirement.getMinimumVersion(),
-                runtimeDirectory
-            );
+            return null;
         }
 
-        return null;
+        Path executable =
+                runtimeDirectory.resolve(
+                        "bin"
+                ).resolve(
+                        "java"
+                );
+
+        return new RuntimeInfo(
+                requirement.getType(),
+                requirement.getMinimumVersion(),
+                runtimeDirectory,
+                executable
+        );
     }
 }

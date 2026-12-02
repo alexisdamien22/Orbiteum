@@ -193,6 +193,31 @@ public final class JsonUtils {
         );
     }
 
+    public static String extractArray(
+        String json,
+        String fieldName) {
+
+        Matcher matcher =
+            Pattern.compile(
+                "\""
+                + fieldName
+                + "\"\\s*:\\s*(\\[[^\\]]*\\])"
+            )
+            .matcher(
+                json
+            );
+
+        if (!matcher.find()) {
+
+            throw new IllegalArgumentException(
+                "Missing JSON field: "
+                + fieldName
+            );
+        }
+
+        return matcher.group(1);
+    }
+
     public static InstallerJobConfiguration
     parseInstallerConfiguration(
         String json) {

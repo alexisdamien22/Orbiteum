@@ -8,15 +8,19 @@ public class RuntimeInfo {
 
     private final int version;
 
+    private final Path home;
+
     private final Path executable;
 
     public RuntimeInfo(
-        String type,
-        int version,
-        Path executable) {
+            String type,
+            int version,
+            Path home,
+            Path executable) {
 
         this.type = type;
         this.version = version;
+        this.home = home;
         this.executable = executable;
     }
 
@@ -26,6 +30,10 @@ public class RuntimeInfo {
 
     public int getVersion() {
         return version;
+    }
+
+    public Path getHome() {
+        return home;
     }
 
     public Path getExecutable() {
