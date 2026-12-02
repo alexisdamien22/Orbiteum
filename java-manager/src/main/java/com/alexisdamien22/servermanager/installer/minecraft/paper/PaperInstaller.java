@@ -3,7 +3,7 @@ package com.alexisdamien22.servermanager.installer.minecraft.paper;
 import com.alexisdamien22.servermanager.download.DownloadService;
 import com.alexisdamien22.servermanager.installer.InstallationContext;
 import com.alexisdamien22.servermanager.installer.Installer;
-import com.alexisdamien22.servermanager.util.JsonUtils;
+import com.alexisdamien22.servermanager.profile.ProfileInfo;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -29,32 +29,31 @@ public class PaperInstaller
         InstallationContext context)
         throws Exception {
 
-        String configuration =
-                context.getConfiguration();
+		ProfileInfo profile =
+        	context.getProfile();
+
+        PaperInstallationConfiguration configuration =
+			PaperConfigurationParser.parse(
+				profile.getConfiguration()
+			);
 
         String minecraftVersion =
-            JsonUtils.extractString(
-                configuration,
-                "minecraftVersion"
-            );
+        	configuration.getMinecraftVersion();
+		
+		String requestedBuild =
+        	configuration.getBuild();
+
+		System.out.println(
+				"Requested build: "
+				+ requestedBuild
+			);
 
         Path installPath =
-            context.getInstallPath();
+        configuration.getInstallPath();
 
         Files.createDirectories(
             installPath
         );
-
-        String requestedBuild =
-            JsonUtils.extractString(
-                configuration,
-            	"build"
-            );
-		
-		System.out.println(
-			"Requested build: "
-			+ requestedBuild
-		);
 
         PaperBuild build =
 			apiClient.resolveBuild(

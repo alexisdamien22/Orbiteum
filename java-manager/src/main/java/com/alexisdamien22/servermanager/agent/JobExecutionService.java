@@ -64,9 +64,9 @@ public class JobExecutionService {
                     Path.of(
                         installPath
                     ),
-                    job.getConfiguration()
+                    profile
                 )
-            );
+        	);
 
             jobService.completeJob(
                     job.getId()
