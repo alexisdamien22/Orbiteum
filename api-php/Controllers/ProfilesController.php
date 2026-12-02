@@ -48,6 +48,24 @@ class ProfilesController
             return;
         }
 
+        $profile['configuration'] =
+            json_decode(
+                $profile['configuration'],
+                true
+            );
+
+        $profile['configuration_schema'] =
+            json_decode(
+                $profile['configuration_schema'],
+                true
+            );
+
+        $profile['metadata'] =
+            json_decode(
+                $profile['metadata'],
+                true
+            );
+
         echo json_encode(
             $profile
         );

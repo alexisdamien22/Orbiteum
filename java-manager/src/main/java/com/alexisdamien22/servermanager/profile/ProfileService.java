@@ -89,6 +89,11 @@ public class ProfileService {
 				body,
 				"configuration"
 			);
+		
+		System.out.println(
+			"CONFIG PARSED: "
+			+ configuration
+		);
 
 		String installerSlug = 
 			JsonUtils.extractString(
