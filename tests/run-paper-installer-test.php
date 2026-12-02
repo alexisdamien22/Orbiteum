@@ -23,7 +23,9 @@ function runPaperInstallerTest(
     string $minecraftVersion,
     string $build,
     string $installPath,
-    string $profileName
+    string $profileName,
+    bool $expectFailure = false,
+    ?string $expectedError = null
 ): void {
 
     $pdo = new PDO(
@@ -220,10 +222,31 @@ function runPaperInstallerTest(
 
         if ($status === 'failed') {
 
-            throw new RuntimeException(
-                'Installation failed: '
-                . $error
-            );
+            if (!$expectFailure) {
+
+                throw new RuntimeException(
+                    'Installation failed: '
+                    . $error
+                );
+            }
+
+            if (
+                $expectedError !== null
+                && strpos(
+                    $error,
+                    $expectedError
+                ) === false
+            ) {
+
+                throw new RuntimeException(
+                    'Unexpected error: '
+                    . $error
+                );
+            }
+
+            echo "[PASS] Expected installation failure\n";
+
+            return;
         }
 
         if ($status === 'completed') {
@@ -236,6 +259,13 @@ function runPaperInstallerTest(
         sleep(2);
     }
 
+    if ($expectFailure) {
+
+        throw new RuntimeException(
+            'Expected installation failure'
+        );
+    }
+
     assertTrue(
         $completed,
         'Installation completed'
@@ -244,8 +274,7 @@ function runPaperInstallerTest(
     $statement =
         $pdo->prepare(
             "
-            SELECT
-                completed_at
+            SELECT completed_at
             FROM installation_jobs
             WHERE id = :id
             "
@@ -263,11 +292,16 @@ function runPaperInstallerTest(
         'Completion timestamp recorded'
     );
 
+    $installDirectory =
+        basename(
+            $installPath
+        );
+
     $paperJar =
         trim(
             shell_exec(
                 "find . -path '*"
-                . basename($installPath)
+                . $installDirectory
                 . "/paper.jar' | head -n 1"
             )
         );
@@ -276,7 +310,7 @@ function runPaperInstallerTest(
         trim(
             shell_exec(
                 "find . -path '*"
-                . basename($installPath)
+                . $installDirectory
                 . "/eula.txt' | head -n 1"
             )
         );
@@ -285,7 +319,7 @@ function runPaperInstallerTest(
         trim(
             shell_exec(
                 "find . -path '*"
-                . basename($installPath)
+                . $installDirectory
                 . "/server.properties' | head -n 1"
             )
         );
@@ -303,16 +337,12 @@ function runPaperInstallerTest(
     );
 
     assertTrue(
-        file_exists(
-            $eulaFile
-        ),
+        !empty($eulaFile),
         'EULA created'
     );
 
     assertTrue(
-        file_exists(
-            $serverProperties
-        ),
+        !empty($serverProperties),
         'server.properties created'
     );
 
@@ -320,12 +350,12 @@ function runPaperInstallerTest(
     echo "=================================\n";
     echo "Paper installer test succeeded\n";
     echo "=================================\n";
-    echo "Host ID              : $hostId\n";
-    echo "Software ID          : $softwareId\n";
-    echo "Profile ID           : $profileId\n";
-    echo "Job ID               : $jobId\n";
-    echo "Minecraft Version    : $minecraftVersion\n";
-    echo "Requested Build      : $build\n";
-    echo "Install Path         : $installPath\n";
+    echo "Host ID           : $hostId\n";
+    echo "Software ID       : $softwareId\n";
+    echo "Profile ID        : $profileId\n";
+    echo "Job ID            : $jobId\n";
+    echo "Minecraft Version : $minecraftVersion\n";
+    echo "Build             : $build\n";
+    echo "Install Path      : $installPath\n";
     echo "=================================\n";
 }
