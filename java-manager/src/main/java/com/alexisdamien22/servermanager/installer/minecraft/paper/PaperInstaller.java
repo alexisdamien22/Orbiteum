@@ -31,6 +31,11 @@ public class PaperInstaller
 
 		ProfileInfo profile =
         	context.getProfile();
+		
+		System.out.println(
+			"PROFILE CONFIG JSON: "
+			+ profile.getConfiguration()
+		);
 
         PaperInstallationConfiguration configuration =
 			PaperConfigurationParser.parse(

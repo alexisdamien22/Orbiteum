@@ -107,6 +107,16 @@ public class ProfileService {
                 body,
                 "configuration_schema"
             );
+		
+		System.out.println(
+			"PROFILE RESPONSE: "
+			+ body
+		);
+
+		System.out.println(
+			"PROFILE CONFIGURATION: "
+			+ configuration
+		);
 
         return new ProfileInfo(
                 id,
