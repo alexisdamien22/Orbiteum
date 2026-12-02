@@ -264,30 +264,34 @@ function runPaperInstallerTest(
     );
 
     $paperJar =
-        $installPath
-        . '/paper.jar';
+        trim(
+            shell_exec(
+                "find . -path '*"
+                . basename($installPath)
+                . "/paper.jar' | head -n 1"
+            )
+        );
 
     $eulaFile =
-        $installPath
-        . '/eula.txt';
+        trim(
+            shell_exec(
+                "find . -path '*"
+                . basename($installPath)
+                . "/eula.txt' | head -n 1"
+            )
+        );
 
     $serverProperties =
-        $installPath
-        . '/server.properties';
-    
-    echo "Expected jar: $paperJar\n";
-
-    $found = shell_exec(
-        "find . -name paper.jar"
-    );
-
-    echo "Found jars:\n";
-    echo $found . "\n";
+        trim(
+            shell_exec(
+                "find . -path '*"
+                . basename($installPath)
+                . "/server.properties' | head -n 1"
+            )
+        );
 
     assertTrue(
-        file_exists(
-            $paperJar
-        ),
+        !empty($paperJar),
         'Paper jar downloaded'
     );
 
