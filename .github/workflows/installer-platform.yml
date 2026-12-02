@@ -194,52 +194,78 @@ jobs:
         run: |
           php tests/paper-installer-java25.php
 
-      - name: Verify Installation Directory
+      - name: Verify Installation Directories
         run: |
-          INSTALL_DIR=$(find . -type d -name paper-test | head -n 1)
+          for DIR in \
+            servers/paper-test \
+            servers/paper-latest-test \
+            servers/paper-26-test
+          do
+            echo "Checking $DIR"
+          
+            test -d "$DIR"
+          done
 
-          echo "Install directory: $INSTALL_DIR"
-
-          test -n "$INSTALL_DIR"
-
-      - name: Verify Paper Jar Exists
+      - name: Verify Paper Jars Exist
         run: |
-          JAR=$(find . -name paper.jar | head -n 1)
+          for JAR in \
+            servers/paper-test/paper.jar \
+            servers/paper-latest-test/paper.jar \
+            servers/paper-26-test/paper.jar
+          do
+            echo "Checking $JAR"
 
-          echo "Jar: $JAR"
+            test -f "$JAR"
+          done
 
-          test -n "$JAR"
-          test -f "$JAR"
-
-      - name: Verify Paper Jar Integrity
+      - name: Verify Paper Jars Are Valid
         run: |
-          JAR=$(find . -name paper.jar | head -n 1)
+          for JAR in \
+            servers/paper-test/paper.jar \
+            servers/paper-latest-test/paper.jar \
+            servers/paper-26-test/paper.jar
+          do
+            echo "Validating $JAR"
 
-          jar tf "$JAR" > /dev/null
+            jar tf "$JAR" > /dev/null
+          done
 
-      - name: Verify Paper Jar Size
+      - name: Verify Paper Jar Sizes
         run: |
-          JAR=$(find . -name paper.jar | head -n 1)
+          for JAR in \
+            servers/paper-test/paper.jar \
+            servers/paper-latest-test/paper.jar \
+            servers/paper-26-test/paper.jar
+          do
+            SIZE=$(stat -c%s "$JAR")
 
-          SIZE=$(stat -c%s "$JAR")
+            echo "$JAR => $SIZE bytes"
 
-          echo "Jar size: $SIZE"
+            test "$SIZE" -gt 10000
+          done
 
-          test "$SIZE" -gt 10000
-
-      - name: Verify EULA
+      - name: Verify EULA Files
         run: |
-          EULA=$(find . -name eula.txt | head -n 1)
+          for FILE in \
+            servers/paper-test/eula.txt \
+            servers/paper-latest-test/eula.txt \
+            servers/paper-26-test/eula.txt
+          do
+            test -f "$FILE"
 
-          test -f "$EULA"
+            grep "eula=true" "$FILE"
+          done
 
-          grep "eula=true" "$EULA"
-
-      - name: Verify server.properties
+      - name: Verify Server Properties Files
         run: |
-          SERVER_PROPERTIES=$(find . -name server.properties | head -n 1)
+          for FILE in \
+            servers/paper-test/server.properties \
+            servers/paper-latest-test/server.properties \
+            servers/paper-26-test/server.properties
+          do
+            test -f "$FILE"
+          done
 
-          test -f "$SERVER_PROPERTIES"
 
       - name: Verify Software Created
         run: |
@@ -259,7 +285,7 @@ jobs:
 
           test "$COUNT" -ge 1
 
-      - name: Verify Profiles Exist
+      - name: Verify Installation Profiles
         run: |
           COUNT=$(
             PGPASSWORD="$DB_PASS" psql \
@@ -275,7 +301,9 @@ jobs:
 
           COUNT=$(echo "$COUNT" | tr -d '[:space:]')
 
-          test "$COUNT" -ge 1
+          echo "Profiles: $COUNT"
+
+          test "$COUNT" -ge 3
 
       - name: Verify Profile Association
         run: |
@@ -294,7 +322,9 @@ jobs:
 
           COUNT=$(echo "$COUNT" | tr -d '[:space:]')
 
-          test "$COUNT" -ge 1
+          echo "Profile-linked jobs: $COUNT"
+
+          test "$COUNT" -ge 3
 
       - name: Verify Completed Jobs
         run: |
@@ -315,28 +345,49 @@ jobs:
 
           echo "Completed jobs: $COMPLETED"
 
-          test "$COMPLETED" -ge 2
-
-      - name: Verify Completion Timestamp
+          test "$COMPLETED" -ge 3
+      
+      - name: Verify No Failed Jobs
         run: |
-          COMPLETED_AT=$(
+          FAILED=$(
             PGPASSWORD="$DB_PASS" psql \
               -X -q -A -t \
               -h "$DB_HOST" \
               -U "$DB_USER" \
               -d "$DB_NAME" \
               -c "
-              SELECT completed_at
+              SELECT COUNT(*)
               FROM installation_jobs
-              WHERE status = 'completed'
-              ORDER BY id DESC
-              LIMIT 1
+              WHERE status = 'failed'
               "
           )
 
-          COMPLETED_AT=$(echo "$COMPLETED_AT" | xargs)
+          FAILED=$(echo "$FAILED" | tr -d '[:space:]')
 
-          test -n "$COMPLETED_AT"
+          echo "Failed jobs: $FAILED"
+
+          test "$FAILED" -eq 0
+
+      - name: Verify Completion Timestamps
+        run: |
+          COUNT=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
+              -h "$DB_HOST" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "
+              SELECT COUNT(*)
+              FROM installation_jobs
+              WHERE completed_at IS NOT NULL
+              "
+          )
+
+          COUNT=$(echo "$COUNT" | tr -d '[:space:]')
+
+          echo "Completed timestamps: $COUNT"
+
+          test "$COUNT" -ge 3
 
       - name: Verify Java Runtime
         run: |
