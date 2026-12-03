@@ -1,0 +1,92 @@
+name: Paper Launch Integration
+
+on:
+  workflow_dispatch:
+
+  push:
+    branches:
+      - feature/server-launcher
+
+jobs:
+
+  paper-launch:
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.3
+
+      - name: Cache Maven
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('java-manager/pom.xml') }}
+
+      - name: Cache Runtime Downloads
+        uses: actions/cache@v4
+        with:
+          path: java-manager/runtime-cache
+          key: runtime-cache-${{ runner.os }}
+
+      - name: Cache Installed Runtimes
+        uses: actions/cache@v4
+        with:
+          path: java-manager/runtimes
+          key: runtimes-${{ runner.os }}
+
+      - name: Install PHP Dependencies
+        run: composer install --no-interaction
+
+      - name: Create Database
+        run: |
+          docker run \
+            --name postgres \
+            -e POSTGRES_PASSWORD=password \
+            -e POSTGRES_DB=server_manager \
+            -p 5432:5432 \
+            -d postgres:16
+
+      - name: Wait For PostgreSQL
+        run: |
+          sleep 15
+
+      - name: Initialize Database
+        run: |
+          PGPASSWORD=password psql \
+            -h localhost \
+            -U postgres \
+            -d server_manager \
+            -f database/database.sql
+
+      - name: Build Manager
+        run: |
+          cd java-manager
+          mvn package -DskipTests
+
+      - name: Start Manager
+        run: |
+          cd java-manager
+          nohup java -jar target/*.jar > manager.log 2>&1 &
+
+      - name: Run Paper Launch Integration
+        run: |
+          php tests/paper-launch-integration.php
+
+      - name: Manager Log
+        if: always()
+        run: |
+          echo "===== MANAGER LOG ====="
+          cat java-manager/manager.log

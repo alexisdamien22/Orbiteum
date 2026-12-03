@@ -114,13 +114,16 @@ public class Main {
             exception.printStackTrace();
         }
 
-        for (ApplicationConfig application :
-                config.getApplications()) {
+        if (config.getApplications() != null) {
 
-            if (application.isAutoStart()) {
-                applicationManager.startApplication(
-                    application
-                );
+            for (ApplicationConfig application :
+                    config.getApplications()) {
+
+                if (application.isAutoStart()) {
+                    applicationManager.startApplication(
+                        application
+                    );
+                }
             }
         }
 

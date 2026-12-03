@@ -34,13 +34,16 @@ public class ApplicationManager {
 	public ApplicationManager(
 		ManagerConfig config) {
 
-		for (ApplicationConfig application :
-			config.getApplications()) {
+		if (config.getApplications() != null) {
 
-			configuredApplications.put(
-				application.getId(),
-				application
-			);
+			for (ApplicationConfig application :
+				config.getApplications()) {
+
+				configuredApplications.put(
+					application.getId(),
+					application
+				);
+			}
 		}
 	}
 
@@ -173,5 +176,30 @@ public class ApplicationManager {
         getConfiguredApplications() {
 
 		return configuredApplications.values();
+	}
+
+	public ApplicationConfig getConfiguredApplication(
+        String id) {
+
+		return configuredApplications.get(
+			id
+		);
+	}
+
+	public void registerApplication(
+        ApplicationConfig config) {
+
+		configuredApplications.put(
+			config.getId(),
+			config
+		);
+	}
+
+	public void unregisterApplication(
+        String id) {
+
+		configuredApplications.remove(
+			id
+		);
 	}
 }
