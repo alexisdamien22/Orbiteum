@@ -1,12 +1,13 @@
 package runtime;
 
-import com.alexisdamien22.servermanager.runtime.providers.java.JavaApiClient;
+import com.alexisdamien22.servermanager.runtime.providers.ProviderBinary;
 import com.alexisdamien22.servermanager.runtime.providers.ProviderRelease;
+import com.alexisdamien22.servermanager.runtime.providers.java.JavaApiClient;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.*;
 
 class JavaApiClientTest {
 
@@ -41,14 +42,25 @@ class JavaApiClientTest {
     }
 
     @Test
-    void shouldDumpJava25Assets()
-        throws Exception {
+    void shouldBuildBinaryDownloadUrl() {
 
         JavaApiClient client =
             new JavaApiClient();
 
-        client.dumpAssets(
-            25
+        ProviderBinary binary =
+            client.getLatestBinary(
+                25
+            );
+
+        assertNotNull(
+            binary
+        );
+
+        assertTrue(
+            binary.getDownloadUrl()
+                .contains(
+                    "/binary/latest/25/"
+                )
         );
     }
 }
