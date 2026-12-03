@@ -5,9 +5,8 @@ import com.alexisdamien22.servermanager.installer.InstallationContext;
 import com.alexisdamien22.servermanager.installer.Installer;
 import com.alexisdamien22.servermanager.profile.ProfileInfo;
 import com.alexisdamien22.servermanager.runtime.RuntimeInfo;
+import com.alexisdamien22.servermanager.runtime.RuntimeManager;
 import com.alexisdamien22.servermanager.runtime.RuntimeRequirement;
-import com.alexisdamien22.servermanager.runtime.java.JavaRuntimeResolver;
-import com.alexisdamien22.servermanager.runtime.java.PaperRuntimeRequirementResolver;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -19,7 +18,7 @@ public class PaperInstaller
 
     private final DownloadService downloadService;
 
-	private final JavaRuntimeResolver runtimeResolver;
+	private final RuntimeManager runtimeManager;
 
 	private final PaperRuntimeRequirementResolver
         runtimeRequirementResolver;
@@ -32,8 +31,8 @@ public class PaperInstaller
         this.downloadService =
             new DownloadService();
 
-		this.runtimeResolver =
-        	new JavaRuntimeResolver();
+		this.runtimeManager =
+        	new RuntimeManager();
 
 		this.runtimeRequirementResolver =
 			new PaperRuntimeRequirementResolver();
@@ -74,7 +73,7 @@ public class PaperInstaller
 			);
 
 		RuntimeInfo runtime =
-			runtimeResolver.resolve(
+			runtimeManager.resolve(
 				requirement
 			);
 

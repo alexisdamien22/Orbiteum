@@ -145,10 +145,6 @@ jobs:
 
           exit 1
 
-      #
-      # Catalog tests
-      #
-
       - name: Verify Paper Versions Endpoint
         run: |
           RESPONSE=$(
@@ -171,17 +167,9 @@ jobs:
 
           echo "$RESPONSE" | grep "downloadUrl"
 
-      #
-      # Installer E2E test
-      #
-
       - name: Run Paper Installer Integration Test
         run: |
           php tests/paper-installer-integration.php
-
-      #
-      # File validations
-      #
 
       - name: Verify Installation Directory
         run: |
@@ -230,10 +218,6 @@ jobs:
           SERVER_PROPERTIES=$(find . -name server.properties | head -n 1)
 
           test -f "$SERVER_PROPERTIES"
-
-      #
-      # Database validations
-      #
 
       - name: Verify Profile Exists
         run: |
@@ -314,10 +298,6 @@ jobs:
           VALUE=$(echo "$VALUE" | xargs)
 
           test -n "$VALUE"
-
-      #
-      # Logs
-      #
 
       - name: Show API Logs
         if: always()

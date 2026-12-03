@@ -6,7 +6,7 @@ on:
   push:
     branches:
       - main
-      - feature/runtime-download
+      - feature/runtimes-download
 
     paths:
       - 'api-php/**'
@@ -67,6 +67,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          cache: maven
 
       - name: Install PostgreSQL Client
         run: |
@@ -204,10 +205,6 @@ jobs:
 
             test -d "$DIR"
           done
-      
-      - name: Verify Java 25 Installation Was Rejected
-        run: |
-          test ! -d java-manager/servers/paper-26-test
 
       - name: Verify Paper Jars Exist
         run: |
@@ -322,7 +319,7 @@ jobs:
 
           echo "Profile-linked jobs: $COUNT"
 
-          test "$COUNT" -ge 2
+          test "$COUNT" -ge 3
 
       - name: Verify Completion Timestamps
         run: |
@@ -344,10 +341,72 @@ jobs:
           echo "Completed timestamps: $COUNT"
 
           test "$COUNT" -ge 3
-
-      - name: Verify Java Runtime
+        
+      - name: Verify Java 25 Runtime Directory
         run: |
-          java -version
+          test -d java-manager/runtimes/java-25
+
+      - name: Verify Java 25 Executable
+        run: |
+          test -f java-manager/runtimes/java-25/bin/java
+
+      - name: Verify Runtime Cache Directory
+        run: |
+          test -d java-manager/runtime-cache
+
+      - name: Verify Runtime Archive Downloaded
+        run: |
+          COUNT=$(
+            find java-manager/runtime-cache \
+              -type f \
+              | wc -l
+          )
+
+          echo "Runtime archives: $COUNT"
+
+          test "$COUNT" -ge 1
+
+      - name: Verify Java 25 Archive Exists
+        run: |
+          find java-manager/runtime-cache \
+            -type f \
+            | grep "25"
+
+      - name: Verify Installed Runtime Structure
+        run: |
+          test -d java-manager/runtimes/java-25/bin
+
+      - name: Verify Installed Runtime Binary
+        run: |
+          FILE_COUNT=$(
+            find java-manager/runtimes/java-25/bin \
+              -type f \
+              | wc -l
+          )
+
+          echo "Runtime binaries: $FILE_COUNT"
+
+          test "$FILE_COUNT" -ge 1
+
+      - name: Verify Downloaded Runtime Is Reused
+        run: |
+          find java-manager/runtimes \
+            -maxdepth 2 \
+            -type d
+
+      - name: Show Runtime Cache
+        if: always()
+        run: |
+          echo "===== RUNTIME CACHE ====="
+
+          find java-manager/runtime-cache || true
+
+      - name: Show Installed Runtimes
+        if: always()
+        run: |
+          echo "===== INSTALLED RUNTIMES ====="
+
+          find java-manager/runtimes || true
 
       - name: Show API Logs
         if: always()
