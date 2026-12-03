@@ -23,7 +23,11 @@ public class JavaApiClient {
     public JavaApiClient() {
 
         this.client =
-            HttpClient.newHttpClient();
+            HttpClient.newBuilder()
+                .followRedirects(
+                    HttpClient.Redirect.ALWAYS
+                )
+                .build();
     }
 
     public List<ProviderRelease> getVersions()
@@ -41,7 +45,7 @@ public class JavaApiClient {
 
     public List<ProviderRelease> getLtsVersions()
         throws IOException,
-           InterruptedException {
+            InterruptedException {
 
         String body =
             getAvailableReleasesJson();
@@ -59,7 +63,7 @@ public class JavaApiClient {
         HttpRequest request =
             HttpRequest.newBuilder()
                 .uri(
-                    URI.create(
+                    URI.create(                 
                         API_URL
                     )
                 )
@@ -67,22 +71,21 @@ public class JavaApiClient {
                 .build();
 
         HttpResponse<String> response =
-            client.send(
+                client.send(
                 request,
                 HttpResponse.BodyHandlers.ofString()
             );
 
-        if (response.statusCode() != 200) {
+        if (
+            response.statusCode()
+            != 200
+        ) {
 
             throw new IOException(
                 "Failed to call Adoptium API. HTTP "
                 + response.statusCode()
             );
         }
-
-        System.out.println(
-            response.body()
-        );
 
         return response.body();
     }
@@ -146,40 +149,15 @@ public class JavaApiClient {
             + version
             + "/ga/linux/x64/jdk/hotspot/normal/eclipse";
 
-        return new ProviderBinary(
-            String.valueOf(version),
+        String fileName =
             "java-"
             + version
-            + ".tar.gz",
+            + ".tar.gz";
+
+        return new ProviderBinary(
+            String.valueOf(version),
+            fileName,
             downloadUrl
-        );
-    }
-
-    public void dumpAssets(
-        int version)
-        throws Exception {
-
-        String url =
-            "https://api.adoptium.net/v3/assets/latest/"
-            + version
-            + "/hotspot";
-
-        HttpRequest request =
-            HttpRequest.newBuilder()
-                .uri(
-                    URI.create(url)
-                )
-                .GET()
-                .build();
-
-        HttpResponse<String> response =
-                client.send(
-                    request,
-                    HttpResponse.BodyHandlers.ofString()
-                );
-
-        System.out.println(
-            response.body()
         );
     }
 }

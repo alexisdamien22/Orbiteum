@@ -15,12 +15,21 @@ public class RuntimeDownloader {
 
     private final Path cacheDirectory;
 
+    private final HttpClient client;
+
     public RuntimeDownloader() {
 
         this.cacheDirectory =
             Path.of(
                 "runtime-cache"
             );
+
+        this.client =
+            HttpClient.newBuilder()
+                .followRedirects(
+                    HttpClient.Redirect.ALWAYS
+                )
+                .build();
     }
 
     public Path download(
@@ -42,8 +51,42 @@ public class RuntimeDownloader {
             )
         ) {
 
-            return destination;
+            long existingSize =
+                Files.size(
+                    destination
+                );
+
+            System.out.println(
+                "Cached archive size: "
+                + existingSize
+                + " bytes"
+            );
+
+            if (existingSize > 1_000_000) {
+
+                System.out.println(
+                    "Using cached archive"
+                );
+
+                return destination;
+            }
+
+            System.out.println(
+                "Deleting corrupted archive"
+            );
+
+            Files.delete(
+                destination
+            );
         }
+
+        System.out.println(
+            "Downloading from:"
+        );
+
+        System.out.println(
+            binary.getDownloadUrl()
+        );
 
         HttpRequest request =
             HttpRequest.newBuilder()
@@ -56,48 +99,56 @@ public class RuntimeDownloader {
                 .build();
 
         HttpResponse<InputStream> response =
-            HttpClient
-                .newHttpClient()
-                .send(
-                    request,
-                    HttpResponse.BodyHandlers.ofInputStream()
-                );
+            client.send(
+                request,
+                HttpResponse.BodyHandlers.ofInputStream()
+            );
+
+        System.out.println(
+            "HTTP Status: "
+            + response.statusCode()
+        );
+
+        if (
+            response.statusCode() != 200
+        ) {
+
+            throw new IllegalStateException(
+                "Download failed. HTTP "
+                + response.statusCode()
+            );
+        }
 
         try (
             InputStream input =
                 response.body()
         ) {
 
-            System.out.println(
-                "HTTP Status: "
-                + response.statusCode()
-            );
-
             Files.copy(
                 input,
                 destination,
                 StandardCopyOption.REPLACE_EXISTING
             );
+        }
 
-            System.out.println(
-                "Downloaded "
-                + Files.size(destination)
-                + " bytes"
+        long size =
+            Files.size(
+                destination
             );
 
-            long size =
-                Files.size(
-                        destination
-                );
+        System.out.println(
+            "Downloaded "
+            + size
+            + " bytes"
+        );
 
-            if (size < 1_000_000) {
+        if (size < 1_000_000) {
 
-                throw new IllegalStateException(
-                    "Downloaded archive is suspiciously small: "
-                    + size
-                    + " bytes"
-                );
-            }
+            throw new IllegalStateException(
+                "Downloaded archive is suspiciously small: "
+                + size
+                + " bytes"
+            );
         }
 
         System.out.println(
@@ -107,7 +158,8 @@ public class RuntimeDownloader {
 
         System.out.println(
             "Size: "
-            + Files.size(destination)
+            + size
+            + " bytes"
         );
 
         return destination;
