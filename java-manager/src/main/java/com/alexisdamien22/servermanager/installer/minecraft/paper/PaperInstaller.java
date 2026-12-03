@@ -78,6 +78,15 @@ public class PaperInstaller
 				requirement
 			);
 
+		if (runtime == null) {
+
+			throw new IllegalStateException(
+				"Java "
+				+ requirement.getMinimumVersion()
+				+ " required"
+			);
+		}
+
 		System.out.println(
 			"Using Java "
 			+ runtime.getVersion()
