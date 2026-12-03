@@ -79,6 +79,10 @@ public class JavaApiClient {
             );
         }
 
+        System.out.println(
+            response.body()
+        );
+
         return response.body();
     }
 
