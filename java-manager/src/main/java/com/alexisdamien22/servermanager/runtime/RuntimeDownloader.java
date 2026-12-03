@@ -68,6 +68,11 @@ public class RuntimeDownloader {
                 response.body()
         ) {
 
+            System.out.println(
+                "HTTP Status: "
+                + response.statusCode()
+            );
+
             Files.copy(
                 input,
                 destination,
