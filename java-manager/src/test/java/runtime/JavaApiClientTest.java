@@ -39,4 +39,16 @@ class JavaApiClientTest {
             versions.isEmpty()
         );
     }
+
+    @Test
+    void shouldDumpJava25Assets()
+        throws Exception {
+
+        JavaApiClient client =
+            new JavaApiClient();
+
+        client.dumpAssets(
+            25
+        );
+    }
 }

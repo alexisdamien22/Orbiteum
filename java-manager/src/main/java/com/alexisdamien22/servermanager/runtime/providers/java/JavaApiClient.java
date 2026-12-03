@@ -139,6 +139,23 @@ public class JavaApiClient {
     }
 
     public ProviderBinary getLatestBinary(
+        int version) {
+
+        String downloadUrl =
+            "https://api.adoptium.net/v3/binary/latest/"
+            + version
+            + "/ga/linux/x64/jdk/hotspot/normal/eclipse";
+
+        return new ProviderBinary(
+            String.valueOf(version),
+            "java-"
+            + version
+            + ".tar.gz",
+            downloadUrl
+        );
+    }
+
+    public void dumpAssets(
         int version)
         throws Exception {
 
@@ -156,42 +173,13 @@ public class JavaApiClient {
                 .build();
 
         HttpResponse<String> response =
-            client.send(
-                request,
-                HttpResponse.BodyHandlers.ofString()
-            );
+                client.send(
+                    request,
+                    HttpResponse.BodyHandlers.ofString()
+                );
 
-        String body =
-            response.body();
-
-        Matcher matcher =
-            Pattern.compile(
-                "\"link\"\\s*:\\s*\"([^\"]+)\""
-            )
-            .matcher(
-                body
-            );
-
-        if (!matcher.find()) {
-
-            throw new IllegalStateException(
-                "Unable to find binary URL"
-            );
-        }
-
-        String downloadUrl =
-            matcher.group(1);
-
-        String fileName =
-            downloadUrl.substring(
-                downloadUrl.lastIndexOf('/')
-                + 1
-            );
-
-        return new ProviderBinary(
-            String.valueOf(version),
-            fileName,
-            downloadUrl
+        System.out.println(
+            response.body()
         );
     }
 }

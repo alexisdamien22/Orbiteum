@@ -9,6 +9,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 public class RuntimeDownloader {
 
@@ -69,9 +70,40 @@ public class RuntimeDownloader {
 
             Files.copy(
                 input,
-                destination
+                destination,
+                StandardCopyOption.REPLACE_EXISTING
             );
+
+            System.out.println(
+                "Downloaded "
+                + Files.size(destination)
+                + " bytes"
+            );
+
+            long size =
+                Files.size(
+                        destination
+                );
+
+            if (size < 1_000_000) {
+
+                throw new IllegalStateException(
+                    "Downloaded archive is suspiciously small: "
+                    + size
+                    + " bytes"
+                );
+            }
         }
+
+        System.out.println(
+            "Archive: "
+            + destination
+        );
+
+        System.out.println(
+            "Size: "
+            + Files.size(destination)
+        );
 
         return destination;
     }
