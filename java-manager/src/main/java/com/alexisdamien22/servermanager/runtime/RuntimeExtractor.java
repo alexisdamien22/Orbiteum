@@ -65,11 +65,21 @@ public class RuntimeExtractor {
             );
         }
 
-        return new RuntimeInfo(
-            requirement.getType(),
-            requirement.getMinimumVersion(),
-            runtimeDirectory,
-            executable
+        RuntimeInfo runtime =
+            new RuntimeInfo(
+                requirement.getType(),
+                requirement.getMinimumVersion(),
+                runtimeDirectory,
+                executable
+            );
+
+        RuntimeValidator validator =
+            new RuntimeValidator();
+
+        validator.validate(
+            runtime
         );
+
+        return runtime;
     }
 }
