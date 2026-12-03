@@ -2,6 +2,7 @@ package com.alexisdamien22.servermanager.runtime.providers.java;
 
 import com.alexisdamien22.servermanager.runtime.providers.ProviderBinary;
 import com.alexisdamien22.servermanager.runtime.providers.ProviderRelease;
+import com.alexisdamien22.servermanager.runtime.platform.RuntimePlatform;
 
 import java.io.IOException;
 import java.net.URI;
@@ -14,6 +15,31 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class JavaApiClient {
+
+    private String mapOs(
+        RuntimePlatform platform) {
+
+        return switch (
+            platform.getOperatingSystem()
+        ) {
+
+            case LINUX -> "linux";
+            case WINDOWS -> "windows";
+            case MAC -> "mac";
+        };
+    }
+
+    private String mapArchitecture(
+        RuntimePlatform platform) {
+
+        return switch (
+            platform.getArchitecture()
+        ) {
+
+            case X64 -> "x64";
+            case AARCH64 -> "aarch64";
+        };
+    }
 
     private static final String API_URL =
         "https://api.adoptium.net/v3/info/available_releases";
@@ -142,12 +168,17 @@ public class JavaApiClient {
     }
 
     public ProviderBinary getLatestBinary(
-        int version) {
+        int version,
+        RuntimePlatform platform) {
 
         String downloadUrl =
             "https://api.adoptium.net/v3/binary/latest/"
             + version
-            + "/ga/linux/x64/jdk/hotspot/normal/eclipse";
+            + "/ga/"
+            + mapOs(platform)
+            + "/"
+            + mapArchitecture(platform)
+            + "/jdk/hotspot/normal/eclipse";
 
         String fileName =
             "java-"

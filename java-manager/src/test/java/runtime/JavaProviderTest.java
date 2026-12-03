@@ -2,6 +2,8 @@ package runtime;
 
 import com.alexisdamien22.servermanager.runtime.RuntimeInfo;
 import com.alexisdamien22.servermanager.runtime.RuntimeRequirement;
+import com.alexisdamien22.servermanager.runtime.platform.PlatformDetector;
+import com.alexisdamien22.servermanager.runtime.platform.RuntimePlatform;
 import com.alexisdamien22.servermanager.runtime.providers.ProviderBinary;
 import com.alexisdamien22.servermanager.runtime.providers.java.JavaApiClient;
 import com.alexisdamien22.servermanager.runtime.providers.java.JavaProvider;
@@ -52,15 +54,19 @@ class JavaProviderTest {
     }
 
     @Test
-    void shouldRetrieveBinary()
-        throws Exception {
+    void shouldRetrieveBinary() {
 
         JavaApiClient client =
             new JavaApiClient();
 
+        RuntimePlatform platform =
+            new PlatformDetector()
+                .detect();
+
         ProviderBinary binary =
             client.getLatestBinary(
-               25
+                25,
+                platform
             );
 
         assertNotNull(

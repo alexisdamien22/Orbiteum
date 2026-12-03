@@ -4,6 +4,8 @@ import com.alexisdamien22.servermanager.runtime.RuntimeDownloader;
 import com.alexisdamien22.servermanager.runtime.RuntimeExtractor;
 import com.alexisdamien22.servermanager.runtime.RuntimeInfo;
 import com.alexisdamien22.servermanager.runtime.RuntimeRequirement;
+import com.alexisdamien22.servermanager.runtime.platform.PlatformDetector;
+import com.alexisdamien22.servermanager.runtime.platform.RuntimePlatform;
 import com.alexisdamien22.servermanager.runtime.providers.ProviderBinary;
 import com.alexisdamien22.servermanager.runtime.providers.ProviderRelease;
 import com.alexisdamien22.servermanager.runtime.providers.RuntimeProvider;
@@ -103,9 +105,16 @@ public class JavaProvider
         RuntimeRequirement requirement)
         throws Exception {
 
+        PlatformDetector detector =
+            new PlatformDetector();
+
+        RuntimePlatform platform =
+            detector.detect();
+
         ProviderBinary binary =
             apiClient.getLatestBinary(
-                requirement.getMinimumVersion()
+                requirement.getMinimumVersion(),
+                platform
             );
 
         RuntimeDownloader downloader =
