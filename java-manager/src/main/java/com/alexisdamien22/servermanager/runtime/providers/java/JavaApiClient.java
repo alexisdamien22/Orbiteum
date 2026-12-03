@@ -94,7 +94,8 @@ public class JavaApiClient {
             Pattern.compile(
                 "\""
                 + fieldName
-                + "\"\\s*:\\s*\\[(.*?)\\]"
+                + "\"\\s*:\\s*\\[(.*?)\\]",
+                Pattern.DOTALL
             );
 
         Matcher matcher =
