@@ -1,7 +1,7 @@
 package runtime;
 
 import com.alexisdamien22.servermanager.runtime.RuntimeRequirement;
-import com.alexisdamien22.servermanager.runtime.java.PaperRuntimeRequirementResolver;
+import com.alexisdamien22.servermanager.installer.minecraft.paper.PaperRuntimeRequirementResolver;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;

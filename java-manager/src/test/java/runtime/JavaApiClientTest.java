@@ -1,24 +1,23 @@
 package runtime;
 
-import com.alexisdamien22.servermanager.runtime.java.JavaRelease;
-import com.alexisdamien22.servermanager.runtime.java.JavaApiClient;
-
+import com.alexisdamien22.servermanager.runtime.providers.java.JavaApiClient;
+import com.alexisdamien22.servermanager.runtime.providers.ProviderRelease;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class JavaApiClientTest {
 
     @Test
     void shouldRetrieveVersions()
-            throws Exception {
+        throws Exception {
 
         JavaApiClient client =
             new JavaApiClient();
 
-        List<JavaRelease> versions =
+        List<ProviderRelease> versions =
             client.getVersions();
 
         assertFalse(
@@ -28,16 +27,16 @@ class JavaApiClientTest {
 
     @Test
     void shouldRetrieveLtsVersions()
-            throws Exception {
+        throws Exception {
 
         JavaApiClient client =
             new JavaApiClient();
 
-        List<JavaRelease> versions =
+        List<ProviderRelease> versions =
             client.getLtsVersions();
 
         assertFalse(
-                versions.isEmpty()
+            versions.isEmpty()
         );
     }
 }

@@ -1,24 +1,26 @@
-package com.alexisdamien22.servermanager.runtime.java;
+package com.alexisdamien22.servermanager.runtime.providers;
 
-public class JavaRuntimeDownloadInfo {
+public class ProviderBinary {
 
-    private final int version;
+    private final String version;
 
     private final String downloadUrl;
 
-    public JavaRuntimeDownloadInfo(
-        int version,
+    public ProviderBinary(
+        String version,
         String downloadUrl) {
 
         this.version = version;
         this.downloadUrl = downloadUrl;
     }
 
-    public int getVersion() {
+    public String getVersion() {
+
         return version;
     }
 
     public String getDownloadUrl() {
+
         return downloadUrl;
     }
 }

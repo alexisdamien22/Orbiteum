@@ -1,11 +1,11 @@
-package com.alexisdamien22.servermanager.runtime.java;
+package com.alexisdamien22.servermanager.installer.minecraft.paper;
 
 import com.alexisdamien22.servermanager.runtime.RuntimeRequirement;
 
 public class PaperRuntimeRequirementResolver {
 
     public RuntimeRequirement resolve(
-            String minecraftVersion) {
+        String minecraftVersion) {
 
         if (
             minecraftVersion.startsWith(
