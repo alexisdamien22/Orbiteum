@@ -1,7 +1,9 @@
 package com.alexisdamien22.servermanager.runtime.providers.java;
 
+import com.alexisdamien22.servermanager.runtime.RuntimeDownloader;
 import com.alexisdamien22.servermanager.runtime.RuntimeInfo;
 import com.alexisdamien22.servermanager.runtime.RuntimeRequirement;
+import com.alexisdamien22.servermanager.runtime.providers.ProviderBinary;
 import com.alexisdamien22.servermanager.runtime.providers.ProviderRelease;
 import com.alexisdamien22.servermanager.runtime.providers.RuntimeProvider;
 
@@ -101,6 +103,24 @@ public class JavaProvider
         RuntimeRequirement requirement)
         throws Exception {
 
+        ProviderBinary binary =
+            apiClient.getLatestBinary(
+                requirement.getMinimumVersion()
+            );
+
+        RuntimeDownloader downloader =
+            new RuntimeDownloader();
+
+        Path archive =
+            downloader.download(
+                binary
+            );
+
+        System.out.println(
+            "Downloaded runtime archive: "
+            + archive
+        );
+
         Path runtimeDirectory =
             Path.of(
                 "runtimes",
@@ -108,37 +128,19 @@ public class JavaProvider
                 + requirement.getMinimumVersion()
             );
 
-        Path binDirectory =
-            runtimeDirectory.resolve(
-                "bin"
-            );
-
         Files.createDirectories(
-            binDirectory
+            runtimeDirectory
         );
-
-        Path executable =
-            binDirectory.resolve(
-                "java"
-            );
-
-        if (
-            !Files.exists(
-                executable
-            )
-        ) {
-
-            Files.writeString(
-                executable,
-                "mock-java-runtime"
-            );
-        }
 
         return new RuntimeInfo(
             "java",
             requirement.getMinimumVersion(),
             runtimeDirectory,
-            executable
+            runtimeDirectory.resolve(
+                "bin"
+            ).resolve(
+                "java"
+            )
         );
     }
 

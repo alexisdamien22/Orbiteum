@@ -1,0 +1,78 @@
+package com.alexisdamien22.servermanager.runtime;
+
+import com.alexisdamien22.servermanager.runtime.providers.ProviderBinary;
+
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+public class RuntimeDownloader {
+
+    private final Path cacheDirectory;
+
+    public RuntimeDownloader() {
+
+        this.cacheDirectory =
+            Path.of(
+                "runtime-cache"
+            );
+    }
+
+    public Path download(
+        ProviderBinary binary)
+        throws Exception {
+
+        Files.createDirectories(
+            cacheDirectory
+        );
+
+        Path destination =
+            cacheDirectory.resolve(
+                binary.getFileName()
+            );
+
+        if (
+            Files.exists(
+                destination
+            )
+        ) {
+
+            return destination;
+        }
+
+        HttpRequest request =
+            HttpRequest.newBuilder()
+                .uri(
+                    URI.create(
+                        binary.getDownloadUrl()
+                    )
+                )
+                .GET()
+                .build();
+
+        HttpResponse<InputStream> response =
+            HttpClient
+                .newHttpClient()
+                .send(
+                    request,
+                    HttpResponse.BodyHandlers.ofInputStream()
+                );
+
+        try (
+            InputStream input =
+                response.body()
+        ) {
+
+            Files.copy(
+                input,
+                destination
+            );
+        }
+
+        return destination;
+    }
+}

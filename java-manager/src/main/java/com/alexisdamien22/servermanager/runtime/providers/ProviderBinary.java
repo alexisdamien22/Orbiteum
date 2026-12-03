@@ -4,19 +4,28 @@ public class ProviderBinary {
 
     private final String version;
 
+    private final String fileName;
+
     private final String downloadUrl;
 
     public ProviderBinary(
-        String version,
-        String downloadUrl) {
+            String version,
+            String fileName,
+            String downloadUrl) {
 
         this.version = version;
+        this.fileName = fileName;
         this.downloadUrl = downloadUrl;
     }
 
     public String getVersion() {
 
         return version;
+    }
+
+    public String getFileName() {
+
+        return fileName;
     }
 
     public String getDownloadUrl() {

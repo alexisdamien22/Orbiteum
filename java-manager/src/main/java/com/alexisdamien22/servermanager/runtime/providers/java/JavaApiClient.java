@@ -1,5 +1,6 @@
 package com.alexisdamien22.servermanager.runtime.providers.java;
 
+import com.alexisdamien22.servermanager.runtime.providers.ProviderBinary;
 import com.alexisdamien22.servermanager.runtime.providers.ProviderRelease;
 
 import java.io.IOException;
@@ -135,5 +136,62 @@ public class JavaApiClient {
         }
 
         return releases;
+    }
+
+    public ProviderBinary getLatestBinary(
+        int version)
+        throws Exception {
+
+        String url =
+            "https://api.adoptium.net/v3/assets/latest/"
+            + version
+            + "/hotspot";
+
+        HttpRequest request =
+            HttpRequest.newBuilder()
+                .uri(
+                    URI.create(url)
+                )
+                .GET()
+                .build();
+
+        HttpResponse<String> response =
+            client.send(
+                request,
+                HttpResponse.BodyHandlers.ofString()
+            );
+
+        String body =
+            response.body();
+
+        Matcher matcher =
+            Pattern.compile(
+                "\"link\"\\s*:\\s*\"([^\"]+)\""
+            )
+            .matcher(
+                body
+            );
+
+        if (!matcher.find()) {
+
+            throw new IllegalStateException(
+                "Unable to find binary URL"
+            );
+        }
+
+        String downloadUrl =
+            matcher.group(1);
+
+        String fileName =
+            downloadUrl.substring(
+                downloadUrl.lastIndexOf('/')
+                + 1
+            );
+
+        return new ProviderBinary(
+            String.valueOf(version),
+            fileName,
+            downloadUrl
+        );
     }
 }
