@@ -1,6 +1,7 @@
 package com.alexisdamien22.servermanager.runtime.providers.java;
 
 import com.alexisdamien22.servermanager.runtime.RuntimeDownloader;
+import com.alexisdamien22.servermanager.runtime.RuntimeExtractor;
 import com.alexisdamien22.servermanager.runtime.RuntimeInfo;
 import com.alexisdamien22.servermanager.runtime.RuntimeRequirement;
 import com.alexisdamien22.servermanager.runtime.providers.ProviderBinary;
@@ -9,7 +10,6 @@ import com.alexisdamien22.servermanager.runtime.providers.RuntimeProvider;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -116,31 +116,12 @@ public class JavaProvider
                 binary
             );
 
-        System.out.println(
-            "Downloaded runtime archive: "
-            + archive
-        );
+        RuntimeExtractor extractor =
+            new RuntimeExtractor();
 
-        Path runtimeDirectory =
-            Path.of(
-                "runtimes",
-                "java-"
-                + requirement.getMinimumVersion()
-            );
-
-        Files.createDirectories(
-            runtimeDirectory
-        );
-
-        return new RuntimeInfo(
-            "java",
-            requirement.getMinimumVersion(),
-            runtimeDirectory,
-            runtimeDirectory.resolve(
-                "bin"
-            ).resolve(
-                "java"
-            )
+        return extractor.extract(
+            archive,
+            requirement
         );
     }
 
