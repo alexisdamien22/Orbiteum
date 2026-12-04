@@ -4,6 +4,21 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/run-paper-installer-test.php';
 
+function assertTrue(
+    bool $condition,
+    string $message
+): void {
+
+    if (!$condition) {
+
+        throw new RuntimeException(
+            $message
+        );
+    }
+
+    echo "[PASS] $message\n";
+}
+
 runPaperInstallerTest(
     minecraftVersion: '26.3',
     build: 'latest',
@@ -13,12 +28,79 @@ runPaperInstallerTest(
 
 echo "[PASS] Installation complete\n";
 
-/*
- * Next step:
- * - call manager application endpoint
- * - verify server process starts
- * - verify logs
- * - stop process
- */
+$applications =
+    json_decode(
+        file_get_contents(
+            'http://127.0.0.1:9000/applications'
+        ),
+        true
+    );
 
-echo "[PASS] Launch integration scaffold completed\n";
+assertTrue(
+    !empty($applications),
+    'Application registered'
+);
+
+$application =
+    $applications[0];
+
+$id =
+    $application['id'];
+
+echo "Application ID: $id\n";
+
+$context =
+    stream_context_create([
+        'http' => [
+            'method' => 'POST'
+        ]
+    ]);
+
+$response =
+    file_get_contents(
+        'http://127.0.0.1:9000/applications/start?id='
+        . urlencode($id),
+        false,
+        $context
+    );
+
+assertTrue(
+    $response !== false,
+    'Application start request succeeded'
+);
+
+sleep(15);
+
+$applications =
+    json_decode(
+        file_get_contents(
+            'http://127.0.0.1:9000/applications'
+        ),
+        true
+    );
+
+$running = false;
+
+foreach (
+    $applications as $app
+) {
+
+    if (
+        $app['id'] === $id
+        && $app['running'] === true
+    ) {
+
+        $running = true;
+        break;
+    }
+}
+
+assertTrue(
+    $running,
+    'Paper server is running'
+);
+
+echo "\n";
+echo "=================================\n";
+echo "Paper launch test succeeded\n";
+echo "=================================\n";

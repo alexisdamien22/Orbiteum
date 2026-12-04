@@ -169,5 +169,12 @@ public class PaperInstaller
 		applicationManager.registerApplication(
 			config
 		);
+
+		System.out.println(
+			"Registered application "
+			+ config.getId()
+			+ " -> "
+			+ config.getWorkingDirectory()
+		);
     }
 }
