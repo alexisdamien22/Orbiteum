@@ -12,7 +12,8 @@ public class RuntimeRegistry {
         this.runtimesDirectory =
                 Path.of(
                         "runtimes"
-                );
+                )
+                .toAbsolutePath();
     }
 
     public RuntimeInfo findRuntime(
@@ -39,12 +40,13 @@ public class RuntimeRegistry {
                         "bin"
                 ).resolve(
                         "java"
-                );
+                )
+                .toAbsolutePath();
 
         return new RuntimeInfo(
                 requirement.getType(),
                 requirement.getMinimumVersion(),
-                runtimeDirectory,
+                runtimeDirectory.toAbsolutePath(),
                 executable
         );
     }

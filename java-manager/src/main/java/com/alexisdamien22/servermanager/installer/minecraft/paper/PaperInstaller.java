@@ -166,6 +166,11 @@ public class PaperInstaller
 			)
 		);
 
+		System.out.println(
+			"Runtime executable: "
+			+ runtime.getExecutable()
+		);
+
 		applicationManager.registerApplication(
 			config
 		);
