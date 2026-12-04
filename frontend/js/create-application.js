@@ -147,11 +147,6 @@ async function loadBuilds() {
                 createState.version
             );
 
-        console.log(
-            "Builds:",
-            builds
-        );
-
         if (
             !builds ||
             builds.length === 0
