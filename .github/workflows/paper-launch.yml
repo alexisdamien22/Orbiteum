@@ -9,7 +9,7 @@ on:
 
 jobs:
 
-  installer-platform:
+  paper-launch:
 
     runs-on: ubuntu-latest
 
