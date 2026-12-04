@@ -1,26 +1,22 @@
-async function refreshApplications() {
+window.page = "overview";
 
-    const applications =
-        await getApplications();
+navigate("overview");
 
-    renderApplications(
-        applications
-    );
+setInterval(
+    refreshCurrentPage,
+    5000
+);
+
+async function refreshCurrentPage() {
+
+    switch (page) {
+
+        case "overview":
+            await renderOverview();
+            break;
+
+        case "applications":
+            await renderApplications();
+            break;
+    }
 }
-
-async function init() {
-
-    await refreshApplications();
-
-    setInterval(
-        refreshApplications,
-        5000
-    );
-
-    setInterval(
-        refreshLogs,
-        1000
-    );
-}
-
-init();

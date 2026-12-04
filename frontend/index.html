@@ -1,52 +1,82 @@
 <!DOCTYPE html>
-
 <html lang="en">
 
 <head>
-
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
 
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orbiteum</title>
 
-    <title>Server Manager</title>
-
-    <link rel="stylesheet" href="css/style.css">
-
+    <link rel="stylesheet" href="css/app.css">
 </head>
 
 <body>
 
-    <header>
-        <h1>Server Manager</h1>
-    </header>
+    <div class="shell">
 
-    <main id="layout">
+        <aside class="sidebar">
 
-        <section>
-
-            <h2>Applications</h2>
-
-            <div id="applications"></div>
-
-        </section>
-
-        <section>
-
-            <h2 id="logs-title">
-                Logs
-            </h2>
-
-            <div id="logs">
-                Select an application
+            <div class="brand">
+                ORBITEUM
             </div>
 
-        </section>
+            <nav>
 
-    </main>
+                <button onclick="navigate('overview')">
+                    Overview
+                </button>
+
+                <button onclick="navigate('applications')">
+                    Applications
+                </button>
+
+                <button onclick="navigate('jobs')">
+                    Jobs
+                </button>
+
+                <button onclick="navigate('hosts')">
+                    Hosts
+                </button>
+
+                <button onclick="navigate('overview')">
+                    Overview
+                </button>
+
+                <button onclick="navigate('applications')">
+                    Applications
+                </button>
+
+                <button onclick="navigate('create-app')">
+                    Create Application
+                </button>
+
+            </nav>
+
+        </aside>
+
+        <main>
+
+            <header class="topbar">
+
+                <h1 id="title">
+                    Overview
+                </h1>
+
+            </header>
+
+            <div id="view">
+
+            </div>
+
+        </main>
+
+    </div>
 
     <script src="js/api.js"></script>
+    <script src="js/router.js"></script>
+    <script src="js/overview.js"></script>
     <script src="js/applications.js"></script>
-    <script src="js/logs.js"></script>
+    <script src="js/create-application.js"></script>
     <script src="js/app.js"></script>
 
 </body>
