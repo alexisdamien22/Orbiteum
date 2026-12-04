@@ -6,9 +6,6 @@ import com.alexisdamien22.servermanager.agent.AgentJobService;
 import com.alexisdamien22.servermanager.agent.AgentRegistrationService;
 import com.alexisdamien22.servermanager.agent.JobExecutionService;
 import com.alexisdamien22.servermanager.application.ApplicationManager;
-import com.alexisdamien22.servermanager.config.ApplicationConfig;
-import com.alexisdamien22.servermanager.config.ConfigLoader;
-import com.alexisdamien22.servermanager.config.ManagerConfig;
 import com.alexisdamien22.servermanager.http.ApplicationStatusHandler;
 import com.alexisdamien22.servermanager.http.ApplicationsHandler;
 import com.alexisdamien22.servermanager.http.CatalogHandler;
@@ -28,27 +25,30 @@ public class Main {
     public static void main(String[] args)
             throws Exception {
 
-        ConfigLoader loader =
-            new ConfigLoader();
+        String apiUrl =
+            System.getenv()
+                .getOrDefault(
+                    "API_URL",
+                    "http://127.0.0.1:8000"
+                );
 
-        ManagerConfig config =
-            loader.load();
+        String agentName =
+            System.getenv()
+                .getOrDefault(
+                    "AGENT_NAME",
+                    "local-manager"
+                );
 
         ApplicationManager applicationManager =
-            new ApplicationManager(config);
+            new ApplicationManager();
         
         try {
 
             AgentRegistrationService
                 registrationService =
                 new AgentRegistrationService(
-                    config
-                        .getApi()
-                        .getUrl(),
-
-                    config
-                        .getAgent()
-                        .getName()
+                    apiUrl,
+                    agentName
                 );
 
             AgentInfo agentInfo =
@@ -72,7 +72,7 @@ public class Main {
 
             AgentJobService jobService =
             new AgentJobService(
-                config.getApi().getUrl(),
+                apiUrl,
                 agentInfo
             );
 
@@ -80,14 +80,15 @@ public class Main {
 
                 ProfileService profileService =
                     new ProfileService(
-                            config.getApi().getUrl()
+                            apiUrl
                     );
 
                 JobExecutionService
                     executionService =
                     new JobExecutionService(
                         jobService,
-                        profileService
+                        profileService,
+                        applicationManager
                     );
 
                 AgentJobPollingService
@@ -112,16 +113,6 @@ public class Main {
             );
 
             exception.printStackTrace();
-        }
-
-        for (ApplicationConfig application :
-                config.getApplications()) {
-
-            if (application.isAutoStart()) {
-                applicationManager.startApplication(
-                    application
-                );
-            }
         }
 
         HttpServer server =

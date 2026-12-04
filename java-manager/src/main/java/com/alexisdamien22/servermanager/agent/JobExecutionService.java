@@ -2,6 +2,7 @@ package com.alexisdamien22.servermanager.agent;
 
 import java.nio.file.Path;
 
+import com.alexisdamien22.servermanager.application.ApplicationManager;
 import com.alexisdamien22.servermanager.installer.InstallationContext;
 import com.alexisdamien22.servermanager.installer.Installer;
 import com.alexisdamien22.servermanager.installer.InstallerFactory;
@@ -17,12 +18,16 @@ public class JobExecutionService {
 
     private final InstallerFactory installerFactory;
 
+    private final ApplicationManager applicationManager;
+
     public JobExecutionService(
             AgentJobService jobService,
-            ProfileService profileService) {
+            ProfileService profileService,
+            ApplicationManager applicationManager) {
 
         this.jobService = jobService;
         this.profileService = profileService;
+        this.applicationManager = applicationManager;
 
         this.installerFactory =
                 new InstallerFactory();
@@ -64,7 +69,8 @@ public class JobExecutionService {
                     Path.of(
                         installPath
                     ),
-                    profile
+                    profile,
+                	applicationManager
                 )
         	);
 

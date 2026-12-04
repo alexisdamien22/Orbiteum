@@ -3,3 +3,4 @@ data/servers/*
 /vendor/
 /.phpunit.cache/
 *.class
+java-manager/target/*

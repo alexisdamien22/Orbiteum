@@ -1,0 +1,185 @@
+name: Paper Launch Integration
+
+on:
+  workflow_dispatch:
+
+  push:
+    branches:
+      - feature/server-launcher
+
+jobs:
+
+  paper-launch:
+
+    runs-on: ubuntu-latest
+
+    services:
+
+      postgres:
+        image: postgres:16
+
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: server_manager_test
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U test_user -d server_manager_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_NAME: server_manager_test
+      DB_USER: test_user
+      DB_PASS: test_password
+      EXPECTED_AGENT_NAME: local-manager
+      API_URL: http://127.0.0.1:8000
+      AGENT_NAME: local-manager
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo,pdo_pgsql
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Install PostgreSQL Client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Composer Install
+        run: |
+          composer install --no-interaction --prefer-dist
+
+      - name: Create Environment
+        run: |
+          printf "DB_HOST=%s\nDB_PORT=%s\nDB_NAME=%s\nDB_USER=%s\nDB_PASS=%s\n" \
+            "$DB_HOST" "$DB_PORT" "$DB_NAME" "$DB_USER" "$DB_PASS" > .env
+
+      - name: Install Database Schema
+        run: |
+          PGPASSWORD="$DB_PASS" psql \
+            -h "$DB_HOST" \
+            -p "$DB_PORT" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -v ON_ERROR_STOP=1 \
+            -f database/database.sql
+
+      - name: Start API
+        run: |
+          php -S 127.0.0.1:8000 \
+            -t api-php api-php/index.php \
+            > /tmp/api.log 2>&1 &
+
+      - name: Wait For API
+        run: |
+          for i in {1..30}; do
+
+            if curl -fsS \
+              http://127.0.0.1:8000/api/hosts \
+              > /dev/null
+
+            then
+              echo "API ready"
+              exit 0
+            fi
+
+            sleep 1
+
+          done
+
+          cat /tmp/api.log
+          exit 1
+
+      - name: Build Manager
+        run: |
+          cd java-manager
+          mvn -B clean package
+
+      - name: Run Manager Unit Tests
+        run: |
+          cd java-manager
+          mvn test
+
+      - name: Verify Runtime Resolution
+        run: |
+          cd java-manager
+          mvn -Dtest=PaperRuntimeRequirementResolverTest,JavaRuntimeResolverTest test
+
+      - name: Start Manager
+        run: |
+          cd java-manager
+
+          mvn -q exec:java \
+            -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
+            > /tmp/manager.log 2>&1 &
+
+      - name: Wait For Manager
+        run: |
+          for i in {1..30}; do
+
+            if curl -fsS \
+              http://127.0.0.1:9000/health \
+              > /dev/null
+
+            then
+              echo "Manager ready"
+              exit 0
+            fi
+
+            sleep 1
+
+          done
+
+          cat /tmp/manager.log
+          exit 1
+
+      - name: Verify Agent Registration
+        run: |
+          COUNT=$(
+            PGPASSWORD="$DB_PASS" psql \
+              -X -q -A -t \
+              -h "$DB_HOST" \
+              -U "$DB_USER" \
+              -d "$DB_NAME" \
+              -c "
+              SELECT COUNT(*)
+              FROM agents
+              WHERE name = '$EXPECTED_AGENT_NAME'
+              "
+          )
+
+          COUNT=$(echo "$COUNT" | tr -d '[:space:]')
+
+          echo "Registered agents: $COUNT"
+
+          test "$COUNT" -ge 1
+
+      - name: Run Paper Launch Integration
+        run: |
+          php tests/paper-launch-integration.php
+
+      - name: Manager Log
+        if: always()
+        run: |
+          echo "===== MANAGER LOG ====="
+          cat /tmp/manager.log || true

@@ -1,5 +1,7 @@
 package com.alexisdamien22.servermanager.installer.minecraft.paper;
 
+import com.alexisdamien22.servermanager.application.ApplicationManager;
+import com.alexisdamien22.servermanager.config.ApplicationConfig;
 import com.alexisdamien22.servermanager.download.DownloadService;
 import com.alexisdamien22.servermanager.installer.InstallationContext;
 import com.alexisdamien22.servermanager.installer.Installer;
@@ -10,6 +12,7 @@ import com.alexisdamien22.servermanager.runtime.RuntimeRequirement;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+ import java.util.List;
 
 public class PaperInstaller
     implements Installer {
@@ -42,6 +45,9 @@ public class PaperInstaller
     public void install(
         InstallationContext context)
         throws Exception {
+
+		ApplicationManager applicationManager =
+			context.getApplicationManager();
 
 		ProfileInfo profile =
         	context.getProfile();
@@ -130,5 +136,50 @@ public class PaperInstaller
             "Paper installation completed at "
             + installPath
         );
+
+		ApplicationConfig config =
+			new ApplicationConfig();
+
+		config.setId(
+			"server-" + profile.getId()
+		);
+
+		config.setName(
+			profile.getName()
+		);
+
+		config.setType(
+			"minecraft"
+		);
+
+		config.setWorkingDirectory(
+			installPath.toString()
+		);
+
+		config.setStartupCommand(
+			List.of(
+				runtime.getExecutable()
+					.toString(),
+				"-jar",
+				"paper.jar",
+				"--nogui"
+			)
+		);
+
+		System.out.println(
+			"Runtime executable: "
+			+ runtime.getExecutable()
+		);
+
+		applicationManager.registerApplication(
+			config
+		);
+
+		System.out.println(
+			"Registered application "
+			+ config.getId()
+			+ " -> "
+			+ config.getWorkingDirectory()
+		);
     }
 }

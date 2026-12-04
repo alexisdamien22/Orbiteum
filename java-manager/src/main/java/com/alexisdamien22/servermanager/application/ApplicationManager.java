@@ -1,7 +1,6 @@
 package com.alexisdamien22.servermanager.application;
 
 import com.alexisdamien22.servermanager.config.ApplicationConfig;
-import com.alexisdamien22.servermanager.config.ManagerConfig;
 import com.alexisdamien22.servermanager.console.ConsoleManager;
 import com.alexisdamien22.servermanager.console.ConsoleReader;
 
@@ -31,17 +30,7 @@ public class ApplicationManager {
 		return consoleManager;
 	}
 	
-	public ApplicationManager(
-		ManagerConfig config) {
-
-		for (ApplicationConfig application :
-			config.getApplications()) {
-
-			configuredApplications.put(
-				application.getId(),
-				application
-			);
-		}
+	public ApplicationManager() {
 	}
 
     public synchronized ManagedApplication startApplication(
@@ -173,5 +162,30 @@ public class ApplicationManager {
         getConfiguredApplications() {
 
 		return configuredApplications.values();
+	}
+
+	public ApplicationConfig getConfiguredApplication(
+        String id) {
+
+		return configuredApplications.get(
+			id
+		);
+	}
+
+	public void registerApplication(
+        ApplicationConfig config) {
+
+		configuredApplications.put(
+			config.getId(),
+			config
+		);
+	}
+
+	public void unregisterApplication(
+        String id) {
+
+		configuredApplications.remove(
+			id
+		);
 	}
 }
