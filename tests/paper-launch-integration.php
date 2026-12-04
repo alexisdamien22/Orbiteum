@@ -4,21 +4,6 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/run-paper-installer-test.php';
 
-function assertTrue(
-    bool $condition,
-    string $message
-): void {
-
-    if (!$condition) {
-
-        throw new RuntimeException(
-            $message
-        );
-    }
-
-    echo "[PASS] $message\n";
-}
-
 runPaperInstallerTest(
     minecraftVersion: '26.3',
     build: 'latest',
