@@ -39,6 +39,8 @@ jobs:
       DB_USER: test_user
       DB_PASS: test_password
       EXPECTED_AGENT_NAME: local-manager
+      API_URL: http://127.0.0.1:8000
+      AGENT_NAME: local-manager
 
     steps:
 

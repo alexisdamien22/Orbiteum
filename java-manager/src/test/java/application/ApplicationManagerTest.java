@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 
 import com.alexisdamien22.servermanager.application.ApplicationManager;
 import com.alexisdamien22.servermanager.config.ApplicationConfig;
-import com.alexisdamien22.servermanager.config.ManagerConfig;
 
 public class ApplicationManagerTest {
     @Test
@@ -29,17 +28,8 @@ public class ApplicationManagerTest {
                 List.of("sleep", "5")
         );
 
-        ManagerConfig managerConfig =
-            new ManagerConfig();
-
-        managerConfig.setApplications(
-            List.of(config)
-        );
-
         ApplicationManager manager =
-            new ApplicationManager(
-                managerConfig
-            );
+            new ApplicationManager();
 
         manager.startApplication(config);
 
@@ -53,13 +43,8 @@ public class ApplicationManagerTest {
     @Test
     void shouldRegisterApplication() {
 
-        ManagerConfig managerConfig =
-            new ManagerConfig();
-
         ApplicationManager manager =
-            new ApplicationManager(
-                managerConfig
-            );
+            new ApplicationManager();
 
         ApplicationConfig config =
             new ApplicationConfig();
@@ -82,13 +67,8 @@ public class ApplicationManagerTest {
     @Test
     void shouldUnregisterApplication() {
 
-        ManagerConfig config =
-            new ManagerConfig();
-
         ApplicationManager manager =
-            new ApplicationManager(
-                config
-            );
+            new ApplicationManager();
 
         ApplicationConfig application =
             new ApplicationConfig();
