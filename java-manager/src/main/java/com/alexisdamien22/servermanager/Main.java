@@ -87,7 +87,8 @@ public class Main {
                     executionService =
                     new JobExecutionService(
                         jobService,
-                        profileService
+                        profileService,
+                        applicationManager
                     );
 
                 AgentJobPollingService

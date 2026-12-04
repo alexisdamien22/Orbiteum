@@ -1,8 +1,6 @@
 package com.alexisdamien22.servermanager.installer.minecraft.paper;
 
 import com.alexisdamien22.servermanager.application.ApplicationManager;
-import com.alexisdamien22.servermanager.config.ConfigLoader;
-import com.alexisdamien22.servermanager.config.ManagerConfig;
 import com.alexisdamien22.servermanager.config.ApplicationConfig;
 import com.alexisdamien22.servermanager.download.DownloadService;
 import com.alexisdamien22.servermanager.installer.InstallationContext;
@@ -48,16 +46,8 @@ public class PaperInstaller
         InstallationContext context)
         throws Exception {
 
-		ConfigLoader loader =	
-			new ConfigLoader();
-
-		ManagerConfig managerConfig = 
-			loader.load();
-
 		ApplicationManager applicationManager =
-			new ApplicationManager(
-				managerConfig
-			);
+			context.getApplicationManager();
 
 		ProfileInfo profile =
         	context.getProfile();

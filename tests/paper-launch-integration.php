@@ -1,46 +1,24 @@
 <?php
 
-require_once __DIR__ . '/PaperTestHelpers.php';
+declare(strict_types=1);
 
-echo "Waiting for manager startup...\n";
+require_once __DIR__ . '/run-paper-installer-test.php';
 
-waitForManager();
-
-$pdo = createDatabaseConnection();
-
-$gameId = getMinecraftGameId($pdo);
-
-echo "[PASS] Minecraft game found\n";
-
-/*
- * Reuse existing Paper software/profile
- * from previous helpers.
- */
-
-$profileId = createPaperProfile(
-    $pdo,
-    '26.3',
-    'latest',
-    'servers/paper-launch-test'
-);
-
-$jobId = createInstallationJob(
-    $pdo,
-    $profileId
-);
-
-waitForInstallationCompletion(
-    $pdo,
-    $jobId
+runPaperInstallerTest(
+    minecraftVersion: '26.3',
+    build: 'latest',
+    installPath: 'servers/paper-launch-test',
+    profileName: 'Paper Launch Test'
 );
 
 echo "[PASS] Installation complete\n";
 
 /*
- * Future step:
- * call launch endpoint
- * verify running
- * stop server
+ * Next step:
+ * - call manager application endpoint
+ * - verify server process starts
+ * - verify logs
+ * - stop process
  */
 
 echo "[PASS] Launch integration scaffold completed\n";
