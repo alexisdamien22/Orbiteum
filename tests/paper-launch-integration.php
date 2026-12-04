@@ -26,8 +26,25 @@ assertTrue(
     'Application registered'
 );
 
-$application =
-    $applications[0];
+$application = null;
+
+foreach ($applications as $app) {
+
+    if (
+        $app['name']
+        === 'Paper Launch Test'
+    ) {
+
+        $application = $app;
+
+        break;
+    }
+}
+
+assertTrue(
+    $application !== null,
+    'Paper application found'
+);
 
 $id =
     $application['id'];
@@ -40,6 +57,8 @@ $context =
             'method' => 'POST'
         ]
     ]);
+
+echo "[STEP] Starting server\n";
 
 $response =
     file_get_contents(
@@ -66,9 +85,7 @@ $applications =
 
 $running = false;
 
-foreach (
-    $applications as $app
-) {
+foreach ($applications as $app) {
 
     if (
         $app['id'] === $id
@@ -76,6 +93,7 @@ foreach (
     ) {
 
         $running = true;
+
         break;
     }
 }
@@ -85,12 +103,7 @@ assertTrue(
     'Paper server is running'
 );
 
-$context =
-    stream_context_create([
-        'http' => [
-            'method' => 'POST'
-        ]
-    ]);
+echo "[STEP] Stopping server\n";
 
 $response =
     file_get_contents(
@@ -125,6 +138,7 @@ foreach ($applications as $app) {
     ) {
 
         $running = true;
+
         break;
     }
 }
@@ -133,6 +147,8 @@ assertTrue(
     !$running,
     'Paper server stopped'
 );
+
+echo "[STEP] Restarting server\n";
 
 $response =
     file_get_contents(
@@ -167,6 +183,7 @@ foreach ($applications as $app) {
     ) {
 
         $running = true;
+
         break;
     }
 }
@@ -178,5 +195,7 @@ assertTrue(
 
 echo "\n";
 echo "=================================\n";
-echo "Paper launch test succeeded\n";
+echo "Paper launch integration succeeded\n";
+echo "=================================\n";
+echo "Application ID : $id\n";
 echo "=================================\n";
