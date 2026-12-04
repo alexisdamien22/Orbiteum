@@ -182,4 +182,4 @@ jobs:
         if: always()
         run: |
           echo "===== MANAGER LOG ====="
-          cat java-manager/manager.log
+          cat /tmp/manager.log || true
