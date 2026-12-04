@@ -26,6 +26,10 @@ public class CatalogHandler
     public void handle(
         HttpExchange exchange)
         throws IOException {
+        
+        HttpUtils.addCorsHeaders(
+            exchange
+        );
 
         try {
 
