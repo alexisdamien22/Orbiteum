@@ -19,6 +19,19 @@ async function renderCreateApplication() {
 
             <label>
 
+                <label>
+
+                    Profile
+
+                    <select
+                        id="profile">
+
+                    </select>
+
+                </label>
+
+                <br><br>
+
                 Minecraft Version
 
                 <select
@@ -228,17 +241,82 @@ function buildChanged() {
 
 async function installPaper() {
 
-    createState.installPath =
+    try {
+
+        createState.installPath =
+            document.getElementById(
+                "installPath"
+            ).value;
+
+        const result =
+            await createJob(
+                1, // local host for now
+                createState.profileId,
+                {
+                    minecraftVersion:
+                        createState.version,
+
+                    build:
+                        createState.build,
+
+                    installPath:
+                        createState.installPath
+                }
+            );
+
+        alert(
+            "Installation job created (#"
+            + result.id
+            + ")"
+        );
+
+        navigate(
+            "jobs"
+        );
+
+    } catch (error) {
+
+        console.error(
+            error
+        );
+
+        alert(
+            "Failed creating installation job"
+        );
+    }
+}
+
+async function loadProfiles() {
+
+    const profiles =
+        await getProfiles();
+
+    const paperProfiles =
+        profiles.filter(
+            profile =>
+                profile.installer_slug === "paper"
+        );
+
+    const select =
         document.getElementById(
-            "installPath"
-        ).value;
+            "profile"
+        );
 
-    console.log(
-        "Create application:",
-        createState
-    );
+    select.innerHTML =
+        paperProfiles.map(profile => `
 
-    alert(
-        "Installation workflow not connected yet."
-    );
+            <option
+                value="${profile.id}">
+
+                ${profile.name}
+
+            </option>
+
+        `).join("");
+
+    if (paperProfiles.length > 0) {
+
+        createState.profileId =
+            paperProfiles[0].id;
+    }
 }

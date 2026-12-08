@@ -15,6 +15,10 @@ async function navigate(targetPage) {
         case "create-app":
             await renderCreateApplication();
             break;
+
+        case "jobs":
+            await renderJobs();
+            break;
     }
 
     document.getElementById(

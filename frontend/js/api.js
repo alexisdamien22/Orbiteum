@@ -133,3 +133,92 @@ async function getBuilds(
 
     return await response.json();
 }
+
+async function getProfiles() {
+
+    const response =
+        await fetch(
+            "http://127.0.0.1:8000/api/profiles"
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed loading profiles"
+        );
+    }
+
+    return await response.json();
+}
+
+async function createJob(
+    profileId,
+    configuration
+) {
+
+    const response =
+        await fetch(
+            "http://127.0.0.1:8000/api/jobs",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+
+                body: JSON.stringify({
+                    profile_id: profileId,
+                    installation_type:
+                        "automatic",
+                    configuration
+                })
+            }
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed creating job"
+        );
+    }
+
+    return await response.json();
+}
+
+async function createJob(
+    hostId,
+    profileId,
+    configuration
+) {
+
+    const response =
+        await fetch(
+            "http://127.0.0.1:8000/api/jobs",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+
+                body: JSON.stringify({
+                    host_id: hostId,
+                    profile_id: profileId,
+                    installation_type:
+                        "automatic",
+                    configuration
+                })
+            }
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed creating job"
+        );
+    }
+
+    return await response.json();
+}
