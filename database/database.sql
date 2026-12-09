@@ -105,7 +105,38 @@ CREATE TABLE server_software (
 );
 
 -- ============================================================
--- 4. SERVERS
+-- 4. INSTALLATION PROFILES
+-- Reusable installation configurations
+-- ============================================================
+
+CREATE TABLE installation_profiles (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    name VARCHAR(255) NOT NULL,
+
+    description TEXT,
+
+    game_id BIGINT
+        REFERENCES games(id) ON DELETE SET NULL,
+
+    software_id BIGINT
+        REFERENCES server_software(id) ON DELETE SET NULL,
+
+    installation_type VARCHAR(20) NOT NULL
+        CHECK (
+            installation_type IN ('automatic', 'manual')
+        ),
+
+    configuration JSONB NOT NULL DEFAULT '{}',
+
+    configuration_schema JSONB,
+
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- ============================================================
+-- 5. SERVERS
 -- Managed game servers, websites and applications
 -- ============================================================
 
@@ -119,7 +150,10 @@ CREATE TABLE servers (
         REFERENCES games(id) ON DELETE RESTRICT,
 
     software_id BIGINT
-        REFERENCES server_software(id) ON DELETE SET NULL,
+    REFERENCES server_software(id) ON DELETE SET NULL,
+
+    profile_id BIGINT
+        REFERENCES installation_profiles(id) ON DELETE SET NULL,
 
     name VARCHAR(255) NOT NULL,
 
@@ -168,7 +202,7 @@ CREATE TABLE servers (
 );
 
 -- ============================================================
--- 5. SERVER CONFIGURATIONS
+-- 6. SERVER CONFIGURATIONS
 -- ============================================================
 
 CREATE TABLE server_configs (
@@ -187,7 +221,7 @@ CREATE TABLE server_configs (
 );
 
 -- ============================================================
--- 6. CONSOLE LOGS
+-- 7. CONSOLE LOGS
 -- ============================================================
 
 CREATE TABLE console_logs (
@@ -202,7 +236,7 @@ CREATE TABLE console_logs (
 );
 
 -- ============================================================
--- 7. METRICS
+-- 8. METRICS
 -- ============================================================
 
 CREATE TABLE metrics (
@@ -221,37 +255,6 @@ CREATE TABLE metrics (
 
     ram_mb BIGINT
         CHECK (ram_mb IS NULL OR ram_mb >= 0)
-);
-
--- ============================================================
--- 8. INSTALLATION PROFILES
--- Reusable installation configurations
--- ============================================================
-
-CREATE TABLE installation_profiles (
-    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-
-    name VARCHAR(255) NOT NULL,
-
-    description TEXT,
-
-    game_id BIGINT
-        REFERENCES games(id) ON DELETE SET NULL,
-
-    software_id BIGINT
-        REFERENCES server_software(id) ON DELETE SET NULL,
-
-    installation_type VARCHAR(20) NOT NULL
-        CHECK (
-            installation_type IN ('automatic', 'manual')
-        ),
-
-    configuration JSONB NOT NULL DEFAULT '{}',
-
-    configuration_schema JSONB,
-
-    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
 -- ============================================================
@@ -477,6 +480,9 @@ CREATE INDEX idx_servers_host_id
 
 CREATE INDEX idx_servers_game_id
     ON servers(game_id);
+
+CREATE INDEX idx_servers_profile_id
+    ON servers(profile_id);
 
 CREATE INDEX idx_servers_status
     ON servers(status);
