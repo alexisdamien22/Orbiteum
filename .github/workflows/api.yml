@@ -5,7 +5,9 @@ on:
   workflow_dispatch:
     
   push:
-    branches: [main]
+    branches: 
+      - main
+      - feature/frontent
     paths:
       - 'api-php/**'
       - 'Dotenv/**'
@@ -110,3 +112,17 @@ jobs:
 
       - name: Run PHPUnit
         run: vendor/bin/phpunit
+
+      - name: Show PostgreSQL tables on failure
+        if: failure()
+        run: |
+          PGPASSWORD="$DB_PASS" psql \
+            -h "$DB_HOST" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -c "\dt"
+
+      - name: Show API logs on failure
+        if: failure()
+        run: |
+          cat /tmp/api.log || true

@@ -8,13 +8,21 @@ class ServersController
     {
         $db = get_db();
         $stmt = $db->query("
-            SELECT s.id, s.name, s.status,
-                   s.internal_port, s.public_port,
-                   h.name AS host_name,
-                   g.name AS game_name
+            SELECT
+                s.id,
+                s.name,
+                s.status,
+                s.internal_port,
+                s.public_port,
+                h.name AS host_name,
+                g.name AS game_name,
+                p.id AS profile_id,
+                p.name AS profile_name
             FROM servers s
             JOIN hosts h ON s.host_id = h.id
             JOIN games g ON s.game_id = g.id
+            LEFT JOIN installation_profiles p
+                ON p.id = s.profile_id
             ORDER BY s.id
         ");
 
@@ -25,10 +33,16 @@ class ServersController
     {
         $db = get_db();
         $stmt = $db->prepare("
-            SELECT s.*, h.name AS host_name, g.name AS game_name
+            SELECT
+                s.*,
+                h.name AS host_name,
+                g.name AS game_name,
+                p.name AS profile_name
             FROM servers s
             JOIN hosts h ON s.host_id = h.id
             JOIN games g ON s.game_id = g.id
+            LEFT JOIN installation_profiles p
+                ON p.id = s.profile_id
             WHERE s.id = :id
         ");
         $stmt->execute(['id' => $params['id']]);
@@ -46,27 +60,93 @@ class ServersController
 
     public static function create(): void
     {
-        $input = json_decode(file_get_contents('php://input'), true);
+        $input = json_decode(
+            file_get_contents('php://input'),
+            true
+        );
 
-        $required = ['host_id', 'game_id', 'name', 'internal_port', 'public_port', 'install_path', 'config_path'];
+        $required = [
+            'host_id',
+            'game_id',
+            'profile_id',
+            'name',
+            'internal_port',
+            'public_port',
+            'install_path',
+            'config_path'
+        ];
+
         foreach ($required as $field) {
             if (!isset($input[$field])) {
                 http_response_code(400);
-                echo json_encode(['error' => "Missing field: $field"]);
+
+                echo json_encode([
+                    'error' => "Missing field: $field"
+                ]);
+
                 return;
             }
         }
 
         $db = get_db();
-        $stmt = $db->prepare("
-            INSERT INTO servers (host_id, game_id, name, status, internal_port, public_port, install_path, config_path)
-            VALUES (:host_id, :game_id, :name, 'stopped', :internal_port, :public_port, :install_path, :config_path)
+
+        $profileStmt = $db->prepare("
+            SELECT
+                id,
+                installation_type,
+                configuration
+            FROM installation_profiles
+            WHERE id = :id
+        ");
+
+        $profileStmt->execute([
+            'id' => $input['profile_id']
+        ]);
+
+        $profile = $profileStmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$profile) {
+            http_response_code(400);
+
+            echo json_encode([
+                'error' => 'Profile not found'
+            ]);
+
+            return;
+        }
+
+        $serverStmt = $db->prepare("
+            INSERT INTO servers
+            (
+                host_id,
+                game_id,
+                profile_id,
+                name,
+                status,
+                internal_port,
+                public_port,
+                install_path,
+                config_path
+            )
+            VALUES
+            (
+                :host_id,
+                :game_id,
+                :profile_id,
+                :name,
+                'stopped',
+                :internal_port,
+                :public_port,
+                :install_path,
+                :config_path
+            )
             RETURNING id
         ");
 
-        $stmt->execute([
+        $serverStmt->execute([
             'host_id' => $input['host_id'],
             'game_id' => $input['game_id'],
+            'profile_id' => $input['profile_id'],
             'name' => $input['name'],
             'internal_port' => $input['internal_port'],
             'public_port' => $input['public_port'],
@@ -74,7 +154,44 @@ class ServersController
             'config_path' => $input['config_path'],
         ]);
 
-        echo json_encode(['id' => $stmt->fetchColumn()]);
+        $serverId = (int) $serverStmt->fetchColumn();
+
+        $jobStmt = $db->prepare("
+            INSERT INTO installation_jobs
+            (
+                server_id,
+                host_id,
+                profile_id,
+                installation_type,
+                status,
+                configuration
+            )
+            VALUES
+            (
+                :server_id,
+                :host_id,
+                :profile_id,
+                :installation_type,
+                'pending',
+                CAST(:configuration AS JSONB)
+            )
+            RETURNING id
+        ");
+
+        $jobStmt->execute([
+            'server_id' => $serverId,
+            'host_id' => $input['host_id'],
+            'profile_id' => $input['profile_id'],
+            'installation_type' => $profile['installation_type'],
+            'configuration' => $profile['configuration']
+        ]);
+
+        $jobId = (int) $jobStmt->fetchColumn();
+
+        echo json_encode([
+            'server_id' => $serverId,
+            'job_id' => $jobId
+        ]);
     }
 
     public static function delete(array $params): void

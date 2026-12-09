@@ -1,5 +1,24 @@
 <?php
 
+header(
+    'Access-Control-Allow-Origin: *'
+);
+
+header(
+    'Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS'
+);
+
+header(
+    'Access-Control-Allow-Headers: Content-Type'
+);
+
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+
+    http_response_code(204);
+
+    exit;
+}
+
 header('Content-Type: application/json');
 
 require_once __DIR__ . '/Router.php';
@@ -9,8 +28,10 @@ require_once __DIR__ . '/Controllers/HostsController.php';
 require_once __DIR__ . '/Controllers/GamesController.php';
 require_once __DIR__ . '/Controllers/ConfigsController.php';
 require_once __DIR__ . '/Controllers/JobsController.php';
+require_once __DIR__ . '/Controllers/InstallationJobsController.php';
 require_once __DIR__ . '/Controllers/ProfilesController.php';
 require_once __DIR__ . '/Controllers/ServerSoftwareController.php';
+require_once __DIR__ . '/Controllers/SoftwareOptionsController.php';
 
 $router = new Router();
 
@@ -47,6 +68,10 @@ $router->get('/api/jobs',[JobsController::class, 'list']);
 $router->post('/api/jobs',[JobsController::class, 'create']);
 $router->get('/api/jobs/:id',[JobsController::class, 'get']);
 
+// INSTALLATION JOB ROUTES
+$router->get('/api/installation-jobs',[InstallationJobsController::class, 'list']);
+$router->get('/api/installation-jobs/:id',[InstallationJobsController::class, 'get']);
+
 // PROFILE ROUTES
 $router->get('/api/profiles/:id',[ProfilesController::class, 'get']);
 $router->get('/api/profiles',[ProfilesController::class, 'list']);
@@ -55,6 +80,9 @@ $router->post('/api/profiles',[ProfilesController::class, 'create']);
 // SERVER SOFTWARE ROUTES
 $router->get('/api/software',[ServerSoftwareController::class, 'list']);
 $router->get('/api/software/:id',[ServerSoftwareController::class, 'get']);
+
+// SOFTWARE OPTIONS ROUTES
+$router->get('/api/software/:id/options/:field',[SoftwareOptionsController::class, 'get']);
 
 // CONFIG FILES
 $router->get('/api/servers/:id/configs', [ConfigsController::class, 'list']);

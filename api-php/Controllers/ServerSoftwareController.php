@@ -78,6 +78,12 @@ class ServerSoftwareController
             return;
         }
 
+        $software['metadata'] =
+            json_decode(
+                $software['metadata'],
+                true
+            );
+
         echo json_encode(
             $software
         );

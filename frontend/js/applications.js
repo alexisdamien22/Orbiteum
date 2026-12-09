@@ -1,92 +1,134 @@
-function renderApplications(
-    applications) {
+async function renderApplications() {
 
-    const container =
-        document.getElementById(
-            "applications"
-        );
+    const applications =
+        await getApplications();
 
-    container.innerHTML = "";
+    const rows =
+        applications.map(app => {
 
-    applications.forEach(
-        application => {
+            return `
 
-            const card =
-                document.createElement(
-                    "div"
-                );
+                <tr>
 
-            card.className =
-                "application-card";
+                    <td>
+                        ${app.name}
+                    </td>
 
-            card.innerHTML = `
-                <h3>
-                    ${application.name}
-                </h3>
+                    <td>
+                        ${app.type}
+                    </td>
 
-                <p>
-                    ${application.running
-                    ? '<span class="running">Running</span>'
-                    : '<span class="stopped">Stopped</span>'
+                    <td>
+                        ${app.running
+                    ? "Running"
+                    : "Stopped"
                 }
-                </p>
+                    </td>
 
-                <div class="actions">
+                    <td>
 
-                    <button
-                        ${application.running ? "disabled" : ""}
-                        onclick="handleStart('${application.id}')">
-                        Start
-                    </button>
+                        <button
+                            onclick="
+                                startApp(
+                                    '${app.id}'
+                                )
+                            ">
 
-                    <button
-                        ${application.running ? "" : "disabled"}
-                        onclick="handleStop('${application.id}')">
-                        Stop
-                    </button>
+                            Start
 
-                    <button
-                        ${application.running ? "" : "disabled"}
-                        onclick="handleRestart('${application.id}')">
-                        Restart
-                    </button>
+                        </button>
 
-                    <button
-                        onclick="loadLogs('${application.id}')">
-                        Logs
-                    </button>
+                        <button
+                            onclick="
+                                stopApp(
+                                    '${app.id}'
+                                )
+                            ">
 
-                </div>
+                            Stop
+
+                        </button>
+
+                        <button
+                            onclick="
+                                restartApp(
+                                    '${app.id}'
+                                )
+                            ">
+
+                            Restart
+
+                        </button>
+
+                    </td>
+
+                </tr>
+
             `;
+        }).join("");
 
+    document.getElementById(
+        "view"
+    ).innerHTML = `
 
-            container.appendChild(
-                card
-            );
-        }
-    );
+        <h1>
+            Applications
+        </h1>
+
+        <table>
+
+            <thead>
+
+                <tr>
+
+                    <th>
+                        Name
+                    </th>
+
+                    <th>
+                        Type
+                    </th>
+
+                    <th>
+                        Status
+                    </th>
+
+                    <th>
+                        Actions
+                    </th>
+
+                </tr>
+
+            </thead>
+
+            <tbody>
+
+                ${rows}
+
+            </tbody>
+
+        </table>
+
+    `;
 }
 
-async function handleStart(
-    id) {
+async function startApp(id) {
 
     await startApplication(id);
 
-    await refreshApplications();
+    await renderApplications();
 }
 
-async function handleStop(
-    id) {
+async function stopApp(id) {
 
     await stopApplication(id);
 
-    await refreshApplications();
+    await renderApplications();
 }
 
-async function handleRestart(
-    id) {
+async function restartApp(id) {
 
     await restartApplication(id);
 
-    await refreshApplications();
+    await renderApplications();
 }
