@@ -566,19 +566,58 @@ VALUES
         'minecraft',
         'Minecraft dedicated server',
         'game'
-    ),
-    (
-        'Generic Website',
-        'generic-website',
-        'Generic hosted website',
-        'website'
-    ),
-    (
-        'Generic Application',
-        'generic-application',
-        'Generic hosted application',
-        'application'
     );
+
+-- ============================================================
+-- 18. INITIAL SERVER SOFTWARE DATA
+-- ============================================================
+
+INSERT INTO server_software
+(
+    game_id,
+    name,
+    slug,
+    description,
+    provider,
+    installer_slug,
+    metadata
+)
+SELECT
+    id,
+    'Paper',
+    'paper',
+    'Paper Minecraft Server',
+    'PaperMC',
+    'paper',
+    '{
+        "schema": {
+            "fields": [
+                {
+                    "name": "minecraftVersion",
+                    "label": "Minecraft Version",
+                    "type": "select",
+                    "source": "versions",
+                    "required": true
+                },
+                {
+                    "name": "build",
+                    "label": "Build",
+                    "type": "select",
+                    "source": "builds",
+                    "dependsOn": "minecraftVersion",
+                    "required": true
+                },
+                {
+                    "name": "installPath",
+                    "label": "Install Path",
+                    "type": "path",
+                    "required": true
+                }
+            ]
+        }
+    }'::jsonb
+FROM games
+WHERE slug = 'minecraft';
 
 COMMIT;
 

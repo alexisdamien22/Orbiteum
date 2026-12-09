@@ -222,3 +222,135 @@ async function createJob(
 
     return await response.json();
 }
+
+async function createServer(server) {
+
+    const response =
+        await fetch(
+            "http://127.0.0.1:8000/api/servers",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+
+                body: JSON.stringify(server)
+            }
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed creating server"
+        );
+    }
+
+    return await response.json();
+}
+
+async function getGames() {
+
+    const response =
+        await fetch(
+            "http://127.0.0.1:8000/api/games"
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed loading games"
+        );
+    }
+
+    return await response.json();
+}
+
+async function getSoftware() {
+
+    const response =
+        await fetch(
+            "http://127.0.0.1:8000/api/software"
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed loading software"
+        );
+    }
+
+    return await response.json();
+}
+
+async function getSoftwareById(
+    id
+) {
+
+    const response =
+        await fetch(
+            "http://127.0.0.1:8000/api/software/"
+            + id
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed loading software"
+        );
+    }
+
+    return await response.json();
+}
+
+async function getSoftwareById(
+    id
+) {
+
+    const response =
+        await fetch(
+            "http://127.0.0.1:8000/api/software/" + id
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed loading software"
+        );
+    }
+
+    return await response.json();
+}
+
+async function getFieldOptions(
+    softwareId,
+    field,
+    configuration = {}
+) {
+
+    const query =
+        new URLSearchParams(
+            configuration
+        );
+
+    const response =
+        await fetch(
+            "http://127.0.0.1:8000/api/software/"
+            + softwareId
+            + "/options/"
+            + field
+            + "?"
+            + query.toString()
+        );
+
+    if (!response.ok) {
+
+        return [];
+    }
+
+    const text =
+        await response.text();
+
+    return JSON.parse(text);
+}

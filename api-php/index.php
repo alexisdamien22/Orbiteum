@@ -31,6 +31,7 @@ require_once __DIR__ . '/Controllers/JobsController.php';
 require_once __DIR__ . '/Controllers/InstallationJobsController.php';
 require_once __DIR__ . '/Controllers/ProfilesController.php';
 require_once __DIR__ . '/Controllers/ServerSoftwareController.php';
+require_once __DIR__ . '/Controllers/SoftwareOptionsController.php';
 
 $router = new Router();
 
@@ -79,6 +80,9 @@ $router->post('/api/profiles',[ProfilesController::class, 'create']);
 // SERVER SOFTWARE ROUTES
 $router->get('/api/software',[ServerSoftwareController::class, 'list']);
 $router->get('/api/software/:id',[ServerSoftwareController::class, 'get']);
+
+// SOFTWARE OPTIONS ROUTES
+$router->get('/api/software/:id/options/:field',[SoftwareOptionsController::class, 'get']);
 
 // CONFIG FILES
 $router->get('/api/servers/:id/configs', [ConfigsController::class, 'list']);
