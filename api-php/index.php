@@ -28,6 +28,7 @@ require_once __DIR__ . '/Controllers/HostsController.php';
 require_once __DIR__ . '/Controllers/GamesController.php';
 require_once __DIR__ . '/Controllers/ConfigsController.php';
 require_once __DIR__ . '/Controllers/JobsController.php';
+require_once __DIR__ . '/Controllers/InstallationJobsController.php';
 require_once __DIR__ . '/Controllers/ProfilesController.php';
 require_once __DIR__ . '/Controllers/ServerSoftwareController.php';
 
@@ -65,6 +66,10 @@ $router->post('/api/jobs/:id/fail',[JobsController::class, 'fail']);
 $router->get('/api/jobs',[JobsController::class, 'list']);
 $router->post('/api/jobs',[JobsController::class, 'create']);
 $router->get('/api/jobs/:id',[JobsController::class, 'get']);
+
+// INSTALLATION JOB ROUTES
+$router->get('/api/installation-jobs',[InstallationJobsController::class, 'list']);
+$router->get('/api/installation-jobs/:id',[InstallationJobsController::class, 'get']);
 
 // PROFILE ROUTES
 $router->get('/api/profiles/:id',[ProfilesController::class, 'get']);
