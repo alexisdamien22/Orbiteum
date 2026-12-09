@@ -3,7 +3,7 @@ name: PHP Integration Tests
 on:
   push:
     branches:
-      - feature/frontend
+      - feature/frontent
 
 jobs:
   php-tests:
