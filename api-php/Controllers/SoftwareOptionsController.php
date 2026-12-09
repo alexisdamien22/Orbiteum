@@ -102,60 +102,42 @@ class SoftwareOptionsController
                 'JAVA_ORCHESTRATOR_URL'
             );
 
-        switch ($source) {
+        $url =
+            $managerUrl
+            . '/catalog/'
+            . $software['slug'];
 
-            case 'versions':
+        $dependsOn =
+            $field['dependsOn']
+            ?? null;
 
-                $url =
-                    $managerUrl
-                    . '/catalog/'
-                    . $software['slug']
-                    . '/versions';
+        if ($dependsOn) {
 
-                break;
+            $dependencyValue =
+                $_GET[$dependsOn]
+                ?? null;
 
-            case 'builds':
+            if (!$dependencyValue) {
 
-                $version =
-                    $_GET['minecraftVersion']
-                    ?? '';
-
-                if ($version === '') {
-
-                    http_response_code(400);
-
-                    echo json_encode([
-                        'error' =>
-                            'minecraftVersion is required'
-                    ]);
-
-                    return;
-                }
-
-                $url =
-                    $managerUrl
-                    . '/catalog/'
-                    . $software['slug']
-                    . '/'
-                    . urlencode(
-                        $version
-                    )
-                    . '/builds';
-
-                break;
-
-            default:
-
-                http_response_code(404);
+                http_response_code(400);
 
                 echo json_encode([
                     'error' =>
-                        'Unknown source: '
-                        . $source
+                        $dependsOn
+                        . ' is required'
                 ]);
 
                 return;
+            }
+
+            $url .= '/'
+                . urlencode(
+                    $dependencyValue
+                );
         }
+
+        $url .= '/'
+            . $source;
 
         $response =
             file_get_contents(
@@ -168,7 +150,8 @@ class SoftwareOptionsController
 
             echo json_encode([
                 'error' =>
-                    'Failed loading options'
+                    'Failed loading options',
+                'url' => $url
             ]);
 
             return;
