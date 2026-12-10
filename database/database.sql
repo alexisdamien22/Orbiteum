@@ -556,6 +556,33 @@ BEFORE UPDATE ON download_jobs
 FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
 -- ============================================================
+-- 17. INITIAL HOST DATA
+-- ============================================================
+
+INSERT INTO hosts
+(
+    name,
+    type,
+    hostname,
+    ip_address,
+    operating_system,
+    architecture,
+    connection_type,
+    status
+)
+VALUES
+(
+    'Local Machine',
+    'local',
+    'localhost',
+    '127.0.0.1',
+    'windows',
+    'arm64',
+    'local',
+    'online'
+);
+
+-- ============================================================
 -- 17. INITIAL GAME DATA
 -- ============================================================
 
@@ -593,6 +620,12 @@ SELECT
         "schema": {
             "fields": [
                 {
+                    "name": "name",
+                    "label": "Server Name",
+                    "type": "text",
+                    "required": true
+                },
+                {
                     "name": "minecraftVersion",
                     "label": "Minecraft Version",
                     "type": "select",
@@ -610,8 +643,7 @@ SELECT
                 {
                     "name": "installPath",
                     "label": "Install Path",
-                    "type": "path",
-                    "required": true
+                    "type": "path"
                 }
             ]
         }

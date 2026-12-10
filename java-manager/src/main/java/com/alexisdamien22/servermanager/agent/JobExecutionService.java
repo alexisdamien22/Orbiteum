@@ -6,7 +6,6 @@ import com.alexisdamien22.servermanager.application.ApplicationManager;
 import com.alexisdamien22.servermanager.installer.InstallationContext;
 import com.alexisdamien22.servermanager.installer.Installer;
 import com.alexisdamien22.servermanager.installer.InstallerFactory;
-import com.alexisdamien22.servermanager.profile.ProfileInfo;
 import com.alexisdamien22.servermanager.profile.ProfileService;
 import com.alexisdamien22.servermanager.util.JsonUtils;
 
@@ -34,63 +33,67 @@ public class JobExecutionService {
     }
 
     public void execute(
-            JobInfo job)
-            throws Exception {
+        JobInfo job)
+        throws Exception {
 
-        try {
+		try {
 
-            jobService.startJob(
-                    job.getId()
-            );
+			jobService.startJob(
+				job.getId()
+			);
 
-            ProfileInfo profile =
-                    profileService.getProfile(
-                            job.getProfileId()
-                    );
+			String configuration =
+				job.getConfiguration();
 
-            System.out.println(
-                    "Profile: "
-                    + profile.getSoftwareSlug()
-            );
+			String installerSlug =
+				JsonUtils.extractString(
+					configuration,
+					"installerSlug"
+				);
 
-            Installer installer =
-                    installerFactory.create(
-                            profile.getInstallerSlug()
-                    );
+			Installer installer =
+				installerFactory.create(
+					installerSlug
+				);
 
-            String installPath =
-                JsonUtils.extractString(
-                    job.getConfiguration(),
-                    "installPath"
-                ).replace("\\/", "/");
+			String installPath =
+				JsonUtils.extractString(
+					configuration,
+					"installPath"
+				);
 
-            installer.install(
-                new InstallationContext(
-                    Path.of(
-                        installPath
-                    ),
-                    profile,
-                	applicationManager
-                )
-        	);
+			if (
+				installPath == null
+				|| installPath.isBlank()
+			) {
 
-            jobService.completeJob(
-                    job.getId()
-            );
+				throw new IllegalStateException(
+					"Missing installPath"
+				);
+			}
 
-            System.out.println(
-                    "Completed job "
-                    + job.getId()
-            );
+			installer.install(
+				new InstallationContext(
+					Path.of(
+						installPath
+					),
+					configuration,
+					applicationManager
+				)
+			);
 
-        } catch (Exception exception) {
+			jobService.completeJob(
+				job.getId()
+			);
 
-            jobService.failJob(
-                    job.getId(),
-                    exception.getMessage()
-            );
+		} catch (Exception exception) {
 
-            throw exception;
-        }
-    }
+			jobService.failJob(
+				job.getId(),
+				exception.getMessage()
+			);
+
+			throw exception;
+		}
+	}
 }

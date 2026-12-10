@@ -1,7 +1,6 @@
 package com.alexisdamien22.servermanager.installer;
 
 import com.alexisdamien22.servermanager.application.ApplicationManager;
-import com.alexisdamien22.servermanager.profile.ProfileInfo;
 
 import java.nio.file.Path;
 
@@ -9,23 +8,24 @@ public class InstallationContext {
 
     private final Path installPath;
 
-    private final ProfileInfo profile;
+    private final String configuration;
 
     private final ApplicationManager applicationManager;
 
     public InstallationContext(
-            Path installPath,
-            ProfileInfo profile,
-            ApplicationManager applicationManager) {
+        Path installPath,
+        String configuration,
+        ApplicationManager applicationManager
+    ) {
 
         this.installPath =
-                installPath;
+            installPath;
 
-        this.profile =
-                profile;
+        this.configuration =
+            configuration;
 
         this.applicationManager =
-                applicationManager;
+            applicationManager;
     }
 
     public Path getInstallPath() {
@@ -33,9 +33,9 @@ public class InstallationContext {
         return installPath;
     }
 
-    public ProfileInfo getProfile() {
+    public String getConfiguration() {
 
-        return profile;
+        return configuration;
     }
 
     public ApplicationManager getApplicationManager() {

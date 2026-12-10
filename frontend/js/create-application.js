@@ -1,12 +1,10 @@
 let createState = {
     gameId: null,
     softwareId: null,
-    softwareSlug: null,
+
     profileId: null,
 
-    configuration: {},
-
-    installPath: "servers/my-server"
+    configuration: {}
 };
 
 async function renderCreateApplication() {
@@ -34,13 +32,10 @@ async function renderCreateApplication() {
 
             <br>
 
-            <h3>Profile</h3>
+            <h3>Installation Profile</h3>
 
-            <select id="profile">
-                <option>
-                    Select software first
-                </option>
-            </select>
+                <div id="profileContainer">
+            </div>
 
             <br><br>
 
@@ -98,6 +93,7 @@ async function selectGame(
 
     createState.softwareId = null;
     createState.profileId = null;
+    createState.configuration = {};
 
     document.getElementById(
         "softwareOptions"
@@ -144,10 +140,6 @@ async function selectSoftware(
     createState.softwareSlug =
         softwareSlug;
 
-    await loadProfiles(
-        softwareSlug
-    );
-
     const software =
         await getSoftwareById(
             softwareId
@@ -160,13 +152,109 @@ async function selectSoftware(
         schema
     );
 
-    await populateSchema(
-        schema
+    await loadProfiles(
+        softwareSlug
+    );
+
+    await selectProfile(
+        null
     );
 
     document.getElementById(
         "installButton"
     ).disabled = false;
+}
+
+async function selectProfile(
+    profileId
+) {
+
+    createState.profileId =
+        profileId;
+
+    const software =
+        await getSoftwareById(
+            createState.softwareId
+        );
+
+    const schema =
+        software.metadata.schema;
+
+    if (
+        profileId === null
+    ) {
+        createState.configuration =
+            {};
+
+        await populateSchema(
+            schema
+        );
+
+        for (
+            const field
+            of schema.fields
+        ) {
+            if (
+                field.dependsOn
+            ) {
+                await updateDependentFields(
+                    field.dependsOn
+                );
+            }
+        }
+
+        return;
+    }
+
+    const profile =
+        await getProfile(
+            profileId
+        );
+
+    createState.configuration =
+    {
+        ...(profile.configuration || {})
+    };
+
+    await populateSchema(
+        schema
+    );
+
+    for (
+        const field
+        of schema.fields
+    ) {
+
+        if (
+            !field.dependsOn
+        ) {
+
+            continue;
+        }
+
+        await updateDependentFields(
+            field.dependsOn
+        );
+    }
+
+    for (
+        const [key, value]
+        of Object.entries(
+            createState.configuration
+        )
+    ) {
+
+        const element =
+            document.getElementById(
+                key
+            );
+
+        if (element) {
+
+            element.value =
+                value;
+        }
+    }
 }
 
 async function loadProfiles(
@@ -182,112 +270,32 @@ async function loadProfiles(
                 profile.installer_slug === softwareSlug
         );
 
-    const select =
+    const container =
         document.getElementById(
-            "profile"
+            "profileContainer"
         );
 
-    select.innerHTML =
-        matching.map(profile => `
-            <option
-                value="${profile.id}">
+    container.innerHTML = `
+        <button
+            onclick="selectProfile(null)">
+
+            Custom
+
+        </button>
+
+        ${matching.map(profile => `
+            <button
+                onclick="
+                    selectProfile(
+                        ${profile.id}
+                    )
+                ">
 
                 ${profile.name}
 
-            </option>
-        `).join("");
-
-    if (
-        matching.length > 0
-    ) {
-
-        createState.profileId =
-            matching[0].id;
-
-        select.onchange = () => {
-
-            createState.profileId =
-                Number(
-                    select.value
-                );
-        };
-    }
-}
-
-async function loadVersions() {
-
-    const versions =
-        await getMinecraftVersions();
-
-    const select =
-        document.getElementById(
-            "minecraftVersion"
-        );
-
-    select.innerHTML =
-        versions.map(version => `
-            <option
-                value="${version}">
-                ${version}
-            </option>
-        `).join("");
-
-    if (
-        versions.length > 0
-    ) {
-
-        createState.version =
-            versions[0];
-
-        await loadBuilds();
-    }
-}
-
-async function loadBuilds() {
-
-    const builds =
-        await getBuilds(
-            createState.version
-        );
-
-    const select =
-        document.getElementById(
-            "build"
-        );
-
-    select.innerHTML =
-        builds.map(build => `
-            <option
-                value="${build.build}">
-                ${build.build}
-            </option>
-        `).join("");
-
-    if (
-        builds.length > 0
-    ) {
-
-        createState.build =
-            builds[0].build;
-    }
-}
-
-async function versionChanged() {
-
-    createState.version =
-        document.getElementById(
-            "minecraftVersion"
-        ).value;
-
-    await loadBuilds();
-}
-
-function buildChanged() {
-
-    createState.build =
-        document.getElementById(
-            "build"
-        ).value;
+            </button>
+        `).join("")}
+    `;
 }
 
 async function installApplication() {
@@ -302,24 +310,26 @@ async function installApplication() {
 
                 host_id: 1,
 
+                name:
+                    createState.configuration.name,
+
                 game_id:
                     createState.gameId,
 
                 profile_id:
                     createState.profileId,
 
-                name:
-                    "New Application",
-
-                internal_port: 25565,
-
-                public_port: 25565,
+                configuration:
+                    createState.configuration,
 
                 install_path:
                     installPath,
 
                 config_path:
-                    installPath
+                    installPath,
+
+                software_id:
+                    createState.softwareId
             });
 
         alert(
@@ -390,6 +400,31 @@ async function renderSchema(
         }
 
         if (
+            field.type === "text"
+        ) {
+
+            html += `
+                <label>
+
+                    ${field.label}
+
+                    <input
+                        id="${field.name}"
+                        type="text"
+                        onchange="
+                            fieldChanged(
+                                '${field.name}',
+                                this.value
+                            )
+                        ">
+
+                </label>
+
+                <br><br>
+            `;
+        }
+
+        if (
             field.type === "path"
         ) {
 
@@ -401,6 +436,10 @@ async function renderSchema(
                     <input
                         id="${field.name}"
                         type="text"
+                        value="${createState.configuration[
+                field.name
+                ] || ""
+                }"
                         onchange="
                             fieldChanged(
                                 '${field.name}',
@@ -490,9 +529,28 @@ async function populateSchema(
                 ? options[0].build
                 : options[0];
 
-        createState.configuration[
+        if (
+            createState.configuration[
             field.name
-        ] = first;
+            ] == null
+        ) {
+
+            createState.configuration[
+                field.name
+            ] = first;
+        }
+
+        if (
+            createState.configuration[
+            field.name
+            ] != null
+        ) {
+
+            select.value =
+                createState.configuration[
+                field.name
+                ];
+        }
     }
 }
 
@@ -589,8 +647,27 @@ async function updateDependentFields(
                 ? options[0].build
                 : options[0];
 
-        createState.configuration[
+        if (
+            createState.configuration[
             field.name
-        ] = first;
+            ] == null
+        ) {
+
+            createState.configuration[
+                field.name
+            ] = first;
+        }
+
+        if (
+            createState.configuration[
+            field.name
+            ] != null
+        ) {
+
+            select.value =
+                createState.configuration[
+                field.name
+                ];
+        }
     }
 }

@@ -5,3 +5,4 @@ data/servers/*
 *.class
 java-manager/target/*
 docker-compose.yml
+java-manager/servers/custom/*

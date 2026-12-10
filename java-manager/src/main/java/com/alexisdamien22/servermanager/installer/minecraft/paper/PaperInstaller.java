@@ -5,7 +5,6 @@ import com.alexisdamien22.servermanager.config.ApplicationConfig;
 import com.alexisdamien22.servermanager.download.DownloadService;
 import com.alexisdamien22.servermanager.installer.InstallationContext;
 import com.alexisdamien22.servermanager.installer.Installer;
-import com.alexisdamien22.servermanager.profile.ProfileInfo;
 import com.alexisdamien22.servermanager.runtime.RuntimeInfo;
 import com.alexisdamien22.servermanager.runtime.RuntimeManager;
 import com.alexisdamien22.servermanager.runtime.RuntimeRequirement;
@@ -49,17 +48,9 @@ public class PaperInstaller
 		ApplicationManager applicationManager =
 			context.getApplicationManager();
 
-		ProfileInfo profile =
-        	context.getProfile();
-		
-		System.out.println(
-			"PROFILE CONFIG JSON: "
-			+ profile.getConfiguration()
-		);
-
         PaperInstallationConfiguration configuration =
 			PaperConfigurationParser.parse(
-				profile.getConfiguration()
+				context.getConfiguration()
 			);
 
         String minecraftVersion =
@@ -89,7 +80,7 @@ public class PaperInstaller
 		);
 
         Path installPath =
-        configuration.getInstallPath();
+    		context.getInstallPath();
 
         Files.createDirectories(
             installPath
@@ -141,11 +132,11 @@ public class PaperInstaller
 			new ApplicationConfig();
 
 		config.setId(
-			"server-" + profile.getId()
+			"server-" + System.currentTimeMillis()
 		);
 
 		config.setName(
-			profile.getName()
+			configuration.getName()
 		);
 
 		config.setType(
