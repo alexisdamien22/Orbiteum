@@ -4,6 +4,8 @@ import java.nio.file.Path;
 
 public class PaperInstallationConfiguration {
 
+    private final String name;
+
     private final String minecraftVersion;
 
     private final String build;
@@ -11,13 +13,19 @@ public class PaperInstallationConfiguration {
     private final Path installPath;
 
     public PaperInstallationConfiguration(
+            String name,
             String minecraftVersion,
             String build,
             Path installPath) {
 
+        this.name = name;
         this.minecraftVersion = minecraftVersion;
         this.build = build;
         this.installPath = installPath;
+    }
+
+    public String getName() {
+        return name;
     }
 
     public String getMinecraftVersion() {
