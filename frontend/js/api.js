@@ -354,3 +354,23 @@ async function getFieldOptions(
 
     return JSON.parse(text);
 }
+
+async function getProfile(
+    id
+) {
+
+    const response =
+        await fetch(
+            "http://127.0.0.1:8000/api/profiles/"
+            + id
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed loading profile"
+        );
+    }
+
+    return await response.json();
+}
