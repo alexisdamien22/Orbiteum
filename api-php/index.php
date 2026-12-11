@@ -51,6 +51,8 @@ $router->get('/api/hosts/:id', [HostsController::class, 'get']);
 $router->post('/api/hosts', [HostsController::class, 'create']);
 $router->put('/api/hosts/:id', [HostsController::class, 'update']);
 $router->delete('/api/hosts/:id', [HostsController::class, 'delete']);
+$router->get('/api/hosts/:id/check', [HostsController::class, 'check']);
+$router->post('/api/hosts/:id/migrate', [HostsController::class, 'migrate']);
 
 // GAME ROUTES
 $router->get('/api/games', [GamesController::class, 'list']);

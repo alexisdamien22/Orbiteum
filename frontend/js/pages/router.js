@@ -1,6 +1,12 @@
-async function navigate(targetPage) {
+async function navigate(
+    targetPage,
+    params = {}
+) {
 
-    window.page = targetPage;
+    window.page =
+        targetPage;
+    window.pageParams =
+        params;
 
     switch (targetPage) {
 
@@ -26,6 +32,18 @@ async function navigate(targetPage) {
 
         case "create-host":
             await renderCreateHost();
+            break;
+
+        case "host":
+            await renderHost(
+                params.id
+            );
+            break;
+
+        case "edit-host":
+            await renderEditHost(
+                params.id
+            );
             break;
     }
 

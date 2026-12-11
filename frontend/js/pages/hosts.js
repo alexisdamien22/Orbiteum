@@ -37,7 +37,16 @@ async function renderHosts() {
                     </div>
                 `
             : hosts.map(host => `
-                    <div class="card">
+                    <div
+                        class="card"
+                        onclick="
+                            navigate(
+                                'host',
+                                {
+                                    id: ${host.id}
+                                }
+                            )
+                        ">
 
                         <h3>
                             ${host.name}

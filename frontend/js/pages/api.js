@@ -330,3 +330,145 @@ async function createHost(
 
     return await response.json();
 }
+
+async function getHost(
+    id
+) {
+
+    const response =
+        await fetch(
+            API_URL +
+            "/api/hosts/" +
+            id
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed loading host"
+        );
+    }
+
+    return await response.json();
+}
+
+async function updateHost(
+    id,
+    host
+) {
+
+    const response =
+        await fetch(
+            API_URL
+            + "/api/hosts/"
+            + id,
+            {
+                method: "PUT",
+
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+
+                body:
+                    JSON.stringify(
+                        host
+                    )
+            }
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed updating host"
+        );
+    }
+
+    return await response.json();
+}
+
+async function deleteHost(
+    id
+) {
+
+    const response =
+        await fetch(
+            API_URL
+            + "/api/hosts/"
+            + id,
+            {
+                method: "DELETE"
+            }
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed deleting host"
+        );
+    }
+
+    return await response.json();
+}
+
+async function checkHost(
+    id
+) {
+
+    const response =
+        await fetch(
+            API_URL
+            + "/api/hosts/"
+            + id
+            + "/check",
+            {
+                method: "GET"
+            }
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed checking host"
+        );
+    }
+
+    return await response.json();
+}
+
+async function migrateHostServers(
+    sourceHostId,
+    targetHostId
+) {
+
+    const response =
+        await fetch(
+            API_URL
+            + "/api/hosts/"
+            + sourceHostId
+            + "/migrate",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+
+                body:
+                    JSON.stringify({
+                        target_host_id:
+                            targetHostId
+                    })
+            }
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed migrating servers"
+        );
+    }
+
+    return await response.json();
+}
