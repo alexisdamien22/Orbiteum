@@ -6,14 +6,11 @@ import com.alexisdamien22.servermanager.application.ApplicationManager;
 import com.alexisdamien22.servermanager.installer.InstallationContext;
 import com.alexisdamien22.servermanager.installer.Installer;
 import com.alexisdamien22.servermanager.installer.InstallerFactory;
-import com.alexisdamien22.servermanager.profile.ProfileService;
 import com.alexisdamien22.servermanager.util.JsonUtils;
 
 public class JobExecutionService {
 
     private final AgentJobService jobService;
-
-    private final ProfileService profileService;
 
     private final InstallerFactory installerFactory;
 
@@ -21,11 +18,9 @@ public class JobExecutionService {
 
     public JobExecutionService(
             AgentJobService jobService,
-            ProfileService profileService,
             ApplicationManager applicationManager) {
 
         this.jobService = jobService;
-        this.profileService = profileService;
         this.applicationManager = applicationManager;
 
         this.installerFactory =
