@@ -19,6 +19,14 @@ async function navigate(targetPage) {
         case "jobs":
             await renderJobs();
             break;
+
+        case "hosts":
+            await renderHosts();
+            break;
+
+        case "create-host":
+            await renderCreateHost();
+            break;
     }
 
     document.getElementById(

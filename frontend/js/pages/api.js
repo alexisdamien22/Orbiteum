@@ -1,10 +1,11 @@
-const API_URL = "http://localhost:9000";
+const MANAGER_URL = "http://localhost:9000";
+const API_URL = "http://localhost:8000";
 
 async function getApplications() {
 
     const response =
         await fetch(
-            API_URL + "/applications"
+            MANAGER_URL + "/applications"
         );
 
     if (!response.ok) {
@@ -21,7 +22,7 @@ async function getCatalog() {
 
     const response =
         await fetch(
-            API_URL + "/catalog"
+            MANAGER_URL + "/catalog"
         );
 
     if (!response.ok) {
@@ -38,7 +39,7 @@ async function startApplication(id) {
 
     const response =
         await fetch(
-            API_URL
+            MANAGER_URL
             + "/applications/start?id="
             + encodeURIComponent(id),
             {
@@ -58,7 +59,7 @@ async function stopApplication(id) {
 
     const response =
         await fetch(
-            API_URL
+            MANAGER_URL
             + "/applications/stop?id="
             + encodeURIComponent(id),
             {
@@ -78,7 +79,7 @@ async function restartApplication(id) {
 
     const response =
         await fetch(
-            API_URL
+            MANAGER_URL
             + "/applications/restart?id="
             + encodeURIComponent(id),
             {
@@ -94,92 +95,17 @@ async function restartApplication(id) {
     }
 }
 
-async function getMinecraftVersions() {
-
-    const response =
-        await fetch(
-            API_URL +
-            "/catalog/paper/versions"
-        );
-
-    if (!response.ok) {
-
-        throw new Error(
-            "Failed loading versions"
-        );
-    }
-
-    return await response.json();
-}
-
-async function getBuilds(
-    minecraftVersion
-) {
-
-    const response =
-        await fetch(
-            API_URL
-            + "/catalog/paper/"
-            + minecraftVersion
-            + "/builds"
-        );
-
-    if (!response.ok) {
-
-        throw new Error(
-            "Failed loading builds"
-        );
-    }
-
-    return await response.json();
-}
-
 async function getProfiles() {
 
     const response =
         await fetch(
-            "http://127.0.0.1:8000/api/profiles"
+            API_URL + "/api/profiles"
         );
 
     if (!response.ok) {
 
         throw new Error(
             "Failed loading profiles"
-        );
-    }
-
-    return await response.json();
-}
-
-async function createJob(
-    profileId,
-    configuration
-) {
-
-    const response =
-        await fetch(
-            "http://127.0.0.1:8000/api/jobs",
-            {
-                method: "POST",
-
-                headers: {
-                    "Content-Type":
-                        "application/json"
-                },
-
-                body: JSON.stringify({
-                    profile_id: profileId,
-                    installation_type:
-                        "automatic",
-                    configuration
-                })
-            }
-        );
-
-    if (!response.ok) {
-
-        throw new Error(
-            "Failed creating job"
         );
     }
 
@@ -194,7 +120,7 @@ async function createJob(
 
     const response =
         await fetch(
-            "http://127.0.0.1:8000/api/jobs",
+            API_URL + "/api/jobs",
             {
                 method: "POST",
 
@@ -227,7 +153,7 @@ async function createServer(server) {
 
     const response =
         await fetch(
-            "http://127.0.0.1:8000/api/servers",
+            API_URL + "/api/servers",
             {
                 method: "POST",
 
@@ -254,7 +180,7 @@ async function getGames() {
 
     const response =
         await fetch(
-            "http://127.0.0.1:8000/api/games"
+            API_URL + "/api/games"
         );
 
     if (!response.ok) {
@@ -271,7 +197,7 @@ async function getSoftware() {
 
     const response =
         await fetch(
-            "http://127.0.0.1:8000/api/software"
+            API_URL + "/api/software"
         );
 
     if (!response.ok) {
@@ -290,27 +216,8 @@ async function getSoftwareById(
 
     const response =
         await fetch(
-            "http://127.0.0.1:8000/api/software/"
+            API_URL + "/api/software/"
             + id
-        );
-
-    if (!response.ok) {
-
-        throw new Error(
-            "Failed loading software"
-        );
-    }
-
-    return await response.json();
-}
-
-async function getSoftwareById(
-    id
-) {
-
-    const response =
-        await fetch(
-            "http://127.0.0.1:8000/api/software/" + id
         );
 
     if (!response.ok) {
@@ -336,7 +243,7 @@ async function getFieldOptions(
 
     const response =
         await fetch(
-            "http://127.0.0.1:8000/api/software/"
+            API_URL + "/api/software/"
             + softwareId
             + "/options/"
             + field
@@ -361,7 +268,7 @@ async function getProfile(
 
     const response =
         await fetch(
-            "http://127.0.0.1:8000/api/profiles/"
+            API_URL + "/api/profiles/"
             + id
         );
 
@@ -369,6 +276,55 @@ async function getProfile(
 
         throw new Error(
             "Failed loading profile"
+        );
+    }
+
+    return await response.json();
+}
+
+async function getHosts() {
+
+    const response =
+        await fetch(
+            API_URL + "/api/hosts"
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed loading hosts"
+        );
+    }
+
+    return await response.json();
+}
+
+async function createHost(
+    payload
+) {
+
+    const response =
+        await fetch(
+            API_URL + "/api/hosts",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+
+                body:
+                    JSON.stringify(
+                        payload
+                    )
+            }
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed creating host"
         );
     }
 
