@@ -32,6 +32,7 @@ require_once __DIR__ . '/Controllers/InstallationJobsController.php';
 require_once __DIR__ . '/Controllers/ProfilesController.php';
 require_once __DIR__ . '/Controllers/ServerSoftwareController.php';
 require_once __DIR__ . '/Controllers/SoftwareOptionsController.php';
+require_once __DIR__ . '/Controllers/FrontendConfigController.php';
 
 $router = new Router();
 
@@ -96,5 +97,8 @@ $router->delete('/api/configs/:config_id', [ConfigsController::class, 'delete'])
 
 // METRICS
 $router->get('/api/servers/:id/metrics', [ServersController::class, 'getMetrics']);
+
+// FRONTEND CONFIG
+$router->get('/api/frontend-config', [FrontendConfigController::class, 'get']);
 
 $router->dispatch();

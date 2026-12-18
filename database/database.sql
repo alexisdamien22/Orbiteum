@@ -462,6 +462,9 @@ CREATE TABLE agents (
 
     name VARCHAR(255) NOT NULL,
 
+    host_id BIGINT NOT NULL
+        REFERENCES hosts(id) ON DELETE RESTRICT,
+
     version VARCHAR(50) NOT NULL,
 
     token TEXT NOT NULL,
@@ -520,8 +523,11 @@ CREATE INDEX idx_installation_history_server
 CREATE INDEX idx_installation_history_job
     ON installation_history(installation_id);
 
+CREATE UNIQUE INDEX idx_agents_host_id_unique
+    ON agents(host_id);
+
 CREATE INDEX idx_agents_last_seen
-ON agents(last_seen);
+    ON agents(last_seen);
 
 -- ============================================================
 -- 16. DEFAULT UPDATED_AT TRIGGER

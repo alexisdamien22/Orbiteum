@@ -1,5 +1,44 @@
-const MANAGER_URL = "http://localhost:9000";
-const API_URL = "http://localhost:8000";
+let API_URL = null;
+let MANAGER_URL = null;
+
+async function loadFrontendConfig(
+    endpoint
+) {
+
+    const response =
+        await fetch(
+            endpoint,
+            {
+                cache: "no-store"
+            }
+        );
+
+    if (!response.ok) {
+
+        throw new Error(
+            "Failed loading frontend configuration"
+        );
+    }
+
+    const configuration =
+        await response.json();
+
+    if (
+        !configuration.apiUrl ||
+        !configuration.managerUrl
+    ) {
+
+        throw new Error(
+            "Invalid frontend configuration"
+        );
+    }
+
+    API_URL =
+        configuration.apiUrl.replace(/\/+$/, "");
+
+    MANAGER_URL =
+        configuration.managerUrl.replace(/\/+$/, "");
+}
 
 async function getApplications() {
 

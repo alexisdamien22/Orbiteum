@@ -275,7 +275,7 @@ async function updateDependentFields(
             options.map(option => {
 
                 const value =
-                    String(option);
+                    String(option[field.name]);
 
                 return `
                     <option value="${value}">

@@ -43,16 +43,26 @@ public class Main {
         
         try {
 
+            long hostId =
+            Long.parseLong(
+                System.getenv()
+                    .getOrDefault(
+                    "HOST_ID",
+                    "1"
+                )
+            );
+
             AgentRegistrationService
                 registrationService =
                 new AgentRegistrationService(
                     apiUrl,
-                    agentName
+                    agentName,
+                    hostId
                 );
 
             AgentInfo agentInfo =
                     registrationService
-                            .register();
+                        .loadOrRegister();
 
             System.out.println(
                 "Registered agent "
@@ -101,11 +111,16 @@ public class Main {
 
         } catch (Exception exception) {
 
-            System.out.println(
-                "Agent registration failed"
+            System.err.println(
+                "Agent initialization failed"
             );
 
             exception.printStackTrace();
+
+            throw new IllegalStateException(
+                "Unable to initialize manager agent",
+                exception
+            );
         }
 
         HttpServer server =
