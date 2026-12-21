@@ -216,8 +216,7 @@ class AgentApplicationsTest extends TestCase
                 )
             );
 
-            $this->assertSame(
-                'false',
+            $this->assertFalse(
                 $server['autostart']
             );
 

@@ -138,6 +138,7 @@ class ServersTest extends TestCase
             [
                 'host_id' => $hostId,
                 'game_id' => $gameId,
+                'software_id' => $softwareId,
                 'profile_id' => $profileId,
                 'name' => 'CI Lobby',
                 'internal_port' => 25565,
@@ -149,7 +150,9 @@ class ServersTest extends TestCase
 
         $this->assertSame(
             200,
-            $created['status']
+            $created['status'],
+            'Server creation failed: '
+            . json_encode($created['body'])
         );
 
         $this->assertArrayHasKey(
