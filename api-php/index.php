@@ -23,6 +23,7 @@ header('Content-Type: application/json');
 
 require_once __DIR__ . '/Router.php';
 require_once __DIR__ . '/Controllers/AgentsController.php';
+require_once __DIR__ . '/Controllers/AgentApplicationsController.php';
 require_once __DIR__ . '/Controllers/ServersController.php';
 require_once __DIR__ . '/Controllers/HostsController.php';
 require_once __DIR__ . '/Controllers/GamesController.php';
@@ -39,6 +40,9 @@ $router = new Router();
 //AGENT ROUTES
 $router->post('/api/agents/register',[AgentsController::class, 'register']);
 $router->post('/api/agents/heartbeat',[AgentsController::class, 'heartbeat']);
+
+//AGENT APPLICATION ROUTES
+$router->put('/api/agent-applications/runtime-config',[AgentApplicationsController::class, 'updateRuntimeConfig']);
 
 // SERVER ROUTES
 $router->get('/api/servers', [ServersController::class, 'list']);

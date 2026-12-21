@@ -193,6 +193,14 @@ CREATE TABLE servers (
 
     startup_command TEXT,
 
+    startup_args JSONB
+        CHECK (
+            startup_args IS NULL
+            OR jsonb_typeof(startup_args) = 'array'
+        ),
+
+    autostart BOOLEAN NOT NULL DEFAULT FALSE,
+
     memory_limit_mb BIGINT,
 
     environment JSONB NOT NULL DEFAULT '{}',
