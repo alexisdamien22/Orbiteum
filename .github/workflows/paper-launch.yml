@@ -5,7 +5,7 @@ on:
 
   push:
     branches:
-      - feature/server-launcher
+      - feature/host-managment
 
 jobs:
 
@@ -41,6 +41,7 @@ jobs:
       EXPECTED_AGENT_NAME: local-manager
       API_URL: http://127.0.0.1:8000
       AGENT_NAME: local-manager
+      HOST_ID: 1
 
     steps:
 

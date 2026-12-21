@@ -6,6 +6,7 @@ import com.alexisdamien22.servermanager.agent.AgentJobService;
 import com.alexisdamien22.servermanager.agent.AgentRegistrationService;
 import com.alexisdamien22.servermanager.agent.JobExecutionService;
 import com.alexisdamien22.servermanager.application.ApplicationManager;
+import com.alexisdamien22.servermanager.application.ApplicationRegistrationService;
 import com.alexisdamien22.servermanager.http.ApplicationStatusHandler;
 import com.alexisdamien22.servermanager.http.ApplicationsHandler;
 import com.alexisdamien22.servermanager.http.CatalogHandler;
@@ -87,11 +88,17 @@ public class Main {
 
             try {
 
-                JobExecutionService
-                    executionService =
+                ApplicationRegistrationService applicationregistrationService =
+                    new ApplicationRegistrationService(
+                        apiUrl,
+                        agentInfo
+                    );
+
+                JobExecutionService executionService =
                     new JobExecutionService(
                         jobService,
-                        applicationManager
+                        applicationManager,
+                        applicationregistrationService
                     );
 
                 AgentJobPollingService
@@ -106,7 +113,10 @@ public class Main {
 
             } catch (Exception exception) {
 
-                exception.printStackTrace();
+                throw new IllegalStateException(
+                    "Failed initializing job execution",
+                    exception
+                );
             }
 
         } catch (Exception exception) {

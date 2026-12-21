@@ -34,8 +34,8 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Build
-        run: mvn -B clean package
+      - name: Build and Test
+        run: mvn -B clean verify
 
       - name: Start Manager
         run: |
@@ -51,6 +51,10 @@ jobs:
             fi
             sleep 1
           done
+
+          echo "Manager failed to start"
+          cat /tmp/manager.log
+          exit 1
       
       - name: Verify Applications Endpoint
         run: |

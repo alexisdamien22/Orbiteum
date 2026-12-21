@@ -1,6 +1,5 @@
 package com.alexisdamien22.servermanager.installer.minecraft.paper;
 
-import com.alexisdamien22.servermanager.application.ApplicationManager;
 import com.alexisdamien22.servermanager.config.ApplicationConfig;
 import com.alexisdamien22.servermanager.download.DownloadService;
 import com.alexisdamien22.servermanager.installer.InstallationContext;
@@ -41,12 +40,9 @@ public class PaperInstaller
     }
 
     @Override
-    public void install(
+    public ApplicationConfig install(
         InstallationContext context)
         throws Exception {
-
-		ApplicationManager applicationManager =
-			context.getApplicationManager();
 
         PaperInstallationConfiguration configuration =
 			PaperConfigurationParser.parse(
@@ -132,7 +128,7 @@ public class PaperInstaller
 			new ApplicationConfig();
 
 		config.setId(
-			"server-" + System.currentTimeMillis()
+			"server-" + context.getServerId()
 		);
 
 		config.setName(
@@ -162,15 +158,13 @@ public class PaperInstaller
 			+ runtime.getExecutable()
 		);
 
-		applicationManager.registerApplication(
-			config
-		);
-
 		System.out.println(
 			"Registered application "
 			+ config.getId()
 			+ " -> "
 			+ config.getWorkingDirectory()
 		);
+
+		return config;
     }
 }

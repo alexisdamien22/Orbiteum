@@ -3,6 +3,8 @@ package com.alexisdamien22.servermanager.agent;
 import java.nio.file.Path;
 
 import com.alexisdamien22.servermanager.application.ApplicationManager;
+import com.alexisdamien22.servermanager.application.ApplicationRegistrationService;
+import com.alexisdamien22.servermanager.config.ApplicationConfig;
 import com.alexisdamien22.servermanager.installer.InstallationContext;
 import com.alexisdamien22.servermanager.installer.Installer;
 import com.alexisdamien22.servermanager.installer.InstallerFactory;
@@ -11,84 +13,111 @@ import com.alexisdamien22.servermanager.util.JsonUtils;
 public class JobExecutionService {
 
     private final AgentJobService jobService;
-
     private final InstallerFactory installerFactory;
-
     private final ApplicationManager applicationManager;
+    private final ApplicationRegistrationService registrationService;
 
     public JobExecutionService(
-            AgentJobService jobService,
-            ApplicationManager applicationManager) {
+        AgentJobService jobService,
+        ApplicationManager applicationManager,
+        ApplicationRegistrationService registrationService
+    ) {
 
         this.jobService = jobService;
         this.applicationManager = applicationManager;
+        this.registrationService = registrationService;
 
-        this.installerFactory =
-                new InstallerFactory();
+        this.installerFactory = new InstallerFactory();
     }
 
     public void execute(
-        JobInfo job)
-        throws Exception {
+        JobInfo job
+    ) throws Exception {
 
-		try {
+        try {
 
-			jobService.startJob(
-				job.getId()
-			);
+            jobService.startJob(
+                job.getId()
+            );
 
-			String configuration =
-				job.getConfiguration();
+            if (job.getServerId() == null) {
+                throw new IllegalStateException(
+                    "Installation job has no server ID"
+                );
+            }
 
-			String installerSlug =
-				JsonUtils.extractString(
-					configuration,
-					"installerSlug"
-				);
+            String configuration =
+                job.getConfiguration();
 
-			Installer installer =
-				installerFactory.create(
-					installerSlug
-				);
+            String installerSlug =
+                JsonUtils.extractString(
+                    configuration,
+                    "installerSlug"
+                );
 
-			String installPath =
-				JsonUtils.extractString(
-					configuration,
-					"installPath"
-				);
+            String installPath =
+                JsonUtils.extractString(
+                    configuration,
+                    "installPath"
+                );
 
-			if (
-				installPath == null
-				|| installPath.isBlank()
-			) {
+            if (
+                installPath == null
+                || installPath.isBlank()
+            ) {
+                throw new IllegalStateException(
+                    "Missing installPath"
+                );
+            }
 
-				throw new IllegalStateException(
-					"Missing installPath"
-				);
-			}
+            Installer installer =
+                installerFactory.create(
+                    installerSlug
+                );
 
-			installer.install(
-				new InstallationContext(
-					Path.of(
-						installPath
-					),
-					configuration,
-					applicationManager
-				)
-			);
+            InstallationContext context =
+                new InstallationContext(
+                    job.getServerId(),
+                    Path.of(installPath),
+                    configuration,
+                    applicationManager
+                );
 
-			jobService.completeJob(
-				job.getId()
-			);
+            ApplicationConfig config =
+                installer.install(context);
 
-		} catch (Exception exception) {
+            if (config == null) {
+                throw new IllegalStateException(
+                    "Installer returned no application configuration"
+                );
+            }
 
-			jobService.failJob(
-				job.getId(),
-				exception.getMessage()
-			);
+            registrationService.persist(
+                job.getServerId(),
+                config
+            );
 
-			throw exception;
-		}
-	}
+            applicationManager.registerApplication(
+                config
+            );
+
+            jobService.completeJob(
+                job.getId()
+            );
+
+            System.out.println(
+                "Completed installation job "
+                + job.getId()
+            );
+
+        } catch (Exception exception) {
+
+            jobService.failJob(
+                job.getId(),
+                exception.getMessage()
+            );
+
+            throw exception;
+        }
+    }
 }

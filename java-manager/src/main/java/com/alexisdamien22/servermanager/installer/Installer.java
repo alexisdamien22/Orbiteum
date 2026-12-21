@@ -1,8 +1,10 @@
 package com.alexisdamien22.servermanager.installer;
 
+import com.alexisdamien22.servermanager.config.ApplicationConfig;
+
 public interface Installer {
 
-    void install(
-        InstallationContext context)
-        throws Exception;
+    ApplicationConfig install(
+        InstallationContext context
+    ) throws Exception;
 }
