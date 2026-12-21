@@ -42,6 +42,7 @@ jobs:
       API_URL: http://127.0.0.1:8000
       AGENT_NAME: local-manager
       HOST_ID: 1
+      AGENT_ENROLLMENT_TOKEN: test
 
     steps:
 
