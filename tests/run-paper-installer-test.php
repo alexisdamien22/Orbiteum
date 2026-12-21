@@ -23,7 +23,7 @@ function runPaperInstallerTest(
     string $profileName,
     bool $expectFailure = false,
     ?string $expectedError = null
-): void {
+): ?int {
 
     $pdo = new PDO(
         sprintf(
@@ -367,7 +367,7 @@ function runPaperInstallerTest(
 
             echo "[PASS] Expected installation failure\n";
 
-            return;
+            return null;
         }
 
         if ($status === 'completed') {
@@ -525,4 +525,6 @@ function runPaperInstallerTest(
     echo "Build             : $build\n";
     echo "Install Path      : $installPath\n";
     echo "=================================\n";
+
+    return $serverId;
 }

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/run-paper-installer-test.php';
 
-runPaperInstallerTest(
+$serverId = runPaperInstallerTest(
     minecraftVersion: '26.3',
     build: 'latest',
     installPath: 'servers/paper-launch-test',
@@ -26,13 +26,14 @@ assertTrue(
     'Application registered'
 );
 
+$expectedId = 'server-' . $serverId;
+
 $application = null;
 
 foreach ($applications as $app) {
 
     if (
-        $app['name']
-        === 'Paper Launch Test'
+        $app['id'] === $expectedId
     ) {
 
         $application = $app;

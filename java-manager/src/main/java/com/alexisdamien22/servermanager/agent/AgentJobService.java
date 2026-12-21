@@ -78,11 +78,6 @@ public class AgentJobService {
 
         String body =
             response.body();
-		
-		System.out.println(
-			"Claim response: "
-			+ body
-		);
 
         if (
             JsonUtils.containsNull(
@@ -146,6 +141,13 @@ public class AgentJobService {
                 status,
 				configuration
             );
+        
+        System.out.println(
+            "Claimed job #"
+            + job.getId()
+            + " for server #"
+            + job.getServerId()
+        );
 
         return Optional.of(
             job
@@ -253,17 +255,18 @@ public class AgentJobService {
             InterruptedException {
 
 		String payload =
-			"""
-			{
-				"error":"%s"
-			}
-				"""
-			.formatted(
-				error.replace(
-					"\"",
-					"'"
-					)
-			);
+            """
+            {
+                "error":"%s"
+            }
+            """
+            .formatted(
+                JsonUtils.escapeString(
+                    error != null
+                        ? error
+                        : "Unknown error"
+                )
+            );
 
 		HttpRequest request =
 			HttpRequest
