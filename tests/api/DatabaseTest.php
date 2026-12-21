@@ -62,15 +62,18 @@ class DatabaseTest extends TestCase
         $db = get_db();
 
         $stmt = $db->query("
-            SELECT COUNT(*)
+            SELECT slug
             FROM games
-            WHERE slug IN (
-                'minecraft',
-                'generic-website',
-                'generic-application'
-            )
+            ORDER BY slug
         ");
 
-        $this->assertSame(3, (int) $stmt->fetchColumn());
+        $games = $stmt->fetchAll(
+            PDO::FETCH_COLUMN
+        );
+
+        $this->assertSame(
+            ['minecraft'],
+            $games
+        );
     }
 }

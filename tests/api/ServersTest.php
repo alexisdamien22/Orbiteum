@@ -83,23 +83,25 @@ class ServersTest extends TestCase
             LIMIT 1
         ")->fetchColumn();
 
-        $softwareId = (int) $db->query("
-            INSERT INTO server_software
-            (
-                game_id,
-                name,
-                slug,
-                installer_slug
-            )
-            VALUES
-            (
-                {$gameId},
-                'Paper',
-                'paper',
-                'paper'
-            )
-            RETURNING id
-        ")->fetchColumn();
+        $softwareStmt = $db->prepare("
+            SELECT id
+            FROM server_software
+            WHERE game_id = :game_id
+            AND slug = :slug
+        ");
+
+        $softwareStmt->execute([
+            'game_id' => $gameId,
+            'slug' => 'paper'
+        ]);
+
+        $softwareId = (int) $softwareStmt->fetchColumn();
+
+        $this->assertGreaterThan(
+            0,
+            $softwareId,
+            'Paper software must exist in the database'
+        );
 
         $profileStmt = $db->prepare("
             INSERT INTO installation_profiles

@@ -42,7 +42,7 @@ $router->post('/api/agents/register',[AgentsController::class, 'register']);
 $router->post('/api/agents/heartbeat',[AgentsController::class, 'heartbeat']);
 
 //AGENT APPLICATION ROUTES
-$router->put('/api/agent-applications/runtime-config',[AgentApplicationsController::class, 'updateRuntimeConfig']);
+$router->put('/api/agents/servers/:id/runtime-config',[AgentApplicationsController::class, 'updateRuntimeConfig']);
 
 // SERVER ROUTES
 $router->get('/api/servers', [ServersController::class, 'list']);
