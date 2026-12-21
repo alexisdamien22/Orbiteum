@@ -99,6 +99,18 @@ public class AgentJobService {
                 body,
                 "id"
             );
+
+        Long hostId =
+            JsonUtils.extractNullableLong(
+                body,
+                "host_id"
+            );
+
+        Long serverId =
+            JsonUtils.extractNullableLong(
+                body,
+                "server_id"
+            );
 		
 		Long profileId =
 			JsonUtils.extractNullableLong(
@@ -127,8 +139,8 @@ public class AgentJobService {
         JobInfo job =
             new JobInfo(
                 id,
-                null,
-                null,
+                hostId,
+                serverId,
 				profileId,
                 installationType,
                 status,
@@ -155,6 +167,10 @@ public class AgentJobService {
                         + jobId
                         + "/start"
                         )
+                    )
+                    .header(
+                        "Authorization",
+                        "Bearer " + agentInfo.getToken()
                     )
                     .POST(
                         HttpRequest
@@ -199,6 +215,10 @@ public class AgentJobService {
 						+ "/complete"
 					)
 				)
+                .header(
+                    "Authorization",
+                    "Bearer " + agentInfo.getToken()
+                )
 				.POST(
 					HttpRequest
 						.BodyPublishers
@@ -257,9 +277,9 @@ public class AgentJobService {
 					)
 				)
 				.header(
-					"Content-Type",
-					"application/json"
-				)
+                    "Authorization",
+                    "Bearer " + agentInfo.getToken()
+                )
 				.POST(
 					HttpRequest
 						.BodyPublishers
