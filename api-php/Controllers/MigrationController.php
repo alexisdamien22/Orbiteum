@@ -526,4 +526,86 @@ class MigrationController
             'status' => 'transferring'
         ]);
     }
+
+    public static function archiveReady(
+        array $params
+    ): void {
+
+        $db = get_db();
+
+        $agent = self::authenticatedAgent($db);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $body = json_decode(
+            file_get_contents('php://input'),
+            true
+        );
+
+        if (
+            !is_array($body)
+            || !filter_var(
+                $body['archive_size'] ?? null,
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1]]
+            )
+            || !is_string(
+                $body['archive_sha256'] ?? null
+            )
+            || !preg_match(
+                '/^[a-f0-9]{64}$/',
+                $body['archive_sha256']
+            )
+        ) {
+
+            http_response_code(400);
+
+            echo json_encode([
+                'error' => 'Invalid archive metadata'
+            ]);
+
+            return;
+        }
+
+        $statement = $db->prepare("
+            UPDATE server_migrations
+            SET
+                archive_size = :archive_size,
+                archive_sha256 = :archive_sha256,
+                progress = 40
+            WHERE id = :id
+            AND source_host_id = :host_id
+            AND claimed_by_agent_id = :agent_id
+            AND status = 'transferring'
+            RETURNING id
+        ");
+
+        $statement->execute([
+            'id' => $params['id'],
+            'host_id' => $agent['host_id'],
+            'agent_id' => $agent['id'],
+            'archive_size' => $body['archive_size'],
+            'archive_sha256' => $body['archive_sha256']
+        ]);
+
+        if (!$statement->fetchColumn()) {
+
+            http_response_code(403);
+
+            echo json_encode([
+                'error' =>
+                    'Migration not owned by this agent'
+            ]);
+
+            return;
+        }
+
+        echo json_encode([
+            'success' => true,
+            'status' => 'transferring',
+            'progress' => 40
+        ]);
+    }
 }

@@ -527,6 +527,15 @@ CREATE TABLE server_migrations (
     progress INTEGER NOT NULL DEFAULT 0
         CHECK (progress BETWEEN 0 AND 100),
 
+    archive_size BIGINT
+        CHECK (archive_size IS NULL OR archive_size >= 0),
+
+    archive_sha256 VARCHAR(64)
+        CHECK (
+            archive_sha256 IS NULL
+            OR archive_sha256 ~ '^[a-f0-9]{64}$'
+        ),
+
     error_message TEXT,
 
     started_at TIMESTAMP,

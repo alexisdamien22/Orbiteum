@@ -123,6 +123,57 @@ function migrationRequest(
     ];
 }
 
+function waitForMigrationArchive(
+    PDO $pdo,
+    int $migrationId,
+    int $timeoutSeconds = 180
+): array {
+
+    $deadline = time() + $timeoutSeconds;
+
+    while (time() < $deadline) {
+
+        $migration = getMigrationRecord(
+            $pdo,
+            $migrationId
+        );
+
+        echo "Migration progress: "
+            . $migration['progress']
+            . "%\n";
+
+        if (
+            $migration['status'] === 'transferring'
+            && (int) $migration['progress'] >= 40
+            && !empty($migration['archive_sha256'])
+        ) {
+            return $migration;
+        }
+
+        if (
+            in_array(
+                $migration['status'],
+                ['failed', 'cancelled', 'rolled_back'],
+                true
+            )
+        ) {
+            throw new RuntimeException(
+                'Migration failed: '
+                . (
+                    $migration['error_message']
+                    ?? $migration['status']
+                )
+            );
+        }
+
+        sleep(2);
+    }
+
+    throw new RuntimeException(
+        "Migration $migrationId archive was not ready"
+    );
+}
+
 
 // ============================================================
 // MANAGER HTTP REQUEST HELPER
@@ -195,6 +246,8 @@ function getMigrationRecord(
             claimed_at,
             status,
             progress,
+            archive_size,
+            archive_sha256,
             error_message,
             started_at,
             completed_at
@@ -798,8 +851,8 @@ assertMigrationPreparation(
 );
 
 assertMigrationPreparation(
-    (int) $migration['progress'] === 20,
-    'Migration progress updated to 20'
+    (int) $migration['progress'] >= 20,
+    'Migration preparation progress recorded'
 );
 
 
@@ -921,6 +974,218 @@ assertMigrationPreparation(
     ) === $hostA,
     'Ownership unchanged after preparation'
 );
+
+// ============================================================
+// 16. MIGRATION ARCHIVE VERIFICATION
+// ============================================================
+
+echo "\n";
+echo "=================================\n";
+echo "Verifying migration archive\n";
+echo "=================================\n";
+
+// ============================================================
+// 16.1 WAIT FOR ARCHIVE READY
+// ============================================================
+
+$migration = waitForMigrationArchive(
+    $pdo,
+    $migrationId
+);
+
+assertMigrationPreparation(
+    $migration['status'] === 'transferring',
+    'Migration remains in transferring state'
+);
+
+assertMigrationPreparation(
+    (int) $migration['progress'] === 40,
+    'Migration progress updated to 40%'
+);
+
+// ============================================================
+// 16.2 VERIFY ARCHIVE METADATA
+// ============================================================
+
+$archiveSize = (int) (
+    $migration['archive_size'] ?? 0
+);
+
+$archiveSha256 =
+    $migration['archive_sha256'] ?? '';
+
+assertMigrationPreparation(
+    $archiveSize > 0,
+    'Archive size recorded'
+);
+
+assertMigrationPreparation(
+    preg_match(
+        '/^[a-f0-9]{64}$/',
+        $archiveSha256
+    ) === 1,
+    'Archive SHA-256 recorded'
+);
+
+// ============================================================
+// 16.3 LOCATE ARCHIVE FILE
+// ============================================================
+
+$archiveRoot = getenv('MIGRATION_ARCHIVE_ROOT')
+    ?: dirname(__DIR__)
+        . '/java-manager/data/migration-archives';
+
+$archivePath = rtrim(
+    $archiveRoot,
+    '/\\'
+) . '/migration-' . $migrationId . '.zip';
+
+assertMigrationPreparation(
+    is_file($archivePath),
+    'Migration archive exists'
+);
+
+// ============================================================
+// 16.4 VERIFY ARCHIVE SIZE
+// ============================================================
+
+$actualSize = filesize(
+    $archivePath
+);
+
+assertMigrationPreparation(
+    $actualSize === $archiveSize,
+    'Archive size matches PostgreSQL'
+);
+
+// ============================================================
+// 16.5 VERIFY SHA-256 CHECKSUM
+// ============================================================
+
+$actualSha256 = hash_file(
+    'sha256',
+    $archivePath
+);
+
+assertMigrationPreparation(
+    hash_equals(
+        $archiveSha256,
+        $actualSha256
+    ),
+    'Archive SHA-256 matches PostgreSQL'
+);
+
+// ============================================================
+// 16.6 VERIFY ZIP CONTENTS
+// ============================================================
+
+$zip = new ZipArchive();
+
+$opened = $zip->open(
+    $archivePath
+);
+
+assertMigrationPreparation(
+    $opened === true,
+    'Migration archive is a valid ZIP'
+);
+
+$paperJarFound = false;
+$eulaFound = false;
+$propertiesFound = false;
+
+for ($i = 0; $i < $zip->numFiles; $i++) {
+
+    $filename = $zip->getNameIndex($i);
+
+    if ($filename === 'paper.jar') {
+        $paperJarFound = true;
+    }
+
+    if ($filename === 'eula.txt') {
+        $eulaFound = true;
+    }
+
+    if ($filename === 'server.properties') {
+        $propertiesFound = true;
+    }
+}
+
+$zip->close();
+
+assertMigrationPreparation(
+    $paperJarFound,
+    'Paper JAR included in archive'
+);
+
+assertMigrationPreparation(
+    $eulaFound,
+    'EULA included in archive'
+);
+
+assertMigrationPreparation(
+    $propertiesFound,
+    'server.properties included in archive'
+);
+
+// ============================================================
+// 16.7 VERIFY CROSS-HOST ARCHIVE UPDATE REJECTED
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    "/api/agents/migrations/$migrationId/archive-ready",
+    [
+        'archive_size' => 12345,
+        'archive_sha256' => str_repeat('a', 64)
+    ],
+    $agentB['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 403,
+    'Agent B cannot update Agent A archive metadata'
+);
+
+// ============================================================
+// 16.8 VERIFY ARCHIVE METADATA UNCHANGED
+// ============================================================
+
+$migrationAfter = getMigrationRecord(
+    $pdo,
+    $migrationId
+);
+
+assertMigrationPreparation(
+    (int) $migrationAfter['archive_size']
+        === $archiveSize,
+    'Archive size unchanged after unauthorized request'
+);
+
+assertMigrationPreparation(
+    hash_equals(
+        $archiveSha256,
+        $migrationAfter['archive_sha256']
+    ),
+    'Archive checksum unchanged after unauthorized request'
+);
+
+// ============================================================
+// 16.9 VERIFY SERVER OWNERSHIP UNCHANGED
+// ============================================================
+
+assertMigrationPreparation(
+    getServerHost(
+        $pdo,
+        $serverId
+    ) === $hostA,
+    'Server ownership unchanged after archiving'
+);
+
+echo "\n";
+echo "=================================\n";
+echo "Migration archive verification succeeded\n";
+echo "=================================\n";
 
 
 // ============================================================
