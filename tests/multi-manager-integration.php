@@ -194,6 +194,108 @@ function waitForTerminalStatus(
 }
 
 // ============================================================
+// APPLICATION RESTORATION TEST HELPERS
+// ============================================================
+
+function waitForManager(
+    int $port,
+    int $timeoutSeconds = 60
+): void {
+
+    $deadline = time() + $timeoutSeconds;
+
+    while (time() < $deadline) {
+
+        $url = "http://127.0.0.1:$port/health";
+
+        $response = @file_get_contents($url);
+
+        if ($response !== false) {
+            return;
+        }
+
+        sleep(2);
+    }
+
+    throw new RuntimeException(
+        "Manager on port $port did not become ready"
+    );
+}
+
+function waitForApplication(
+    int $port,
+    string $applicationId,
+    int $timeoutSeconds = 60
+): array {
+
+    $deadline = time() + $timeoutSeconds;
+
+    while (time() < $deadline) {
+
+        $response = managerRequest(
+            $port,
+            'GET',
+            '/applications'
+        );
+
+        if ($response['status'] === 200) {
+
+            foreach ($response['body'] as $app) {
+
+                if (
+                    ($app['id'] ?? null)
+                    === $applicationId
+                ) {
+                    return $app;
+                }
+            }
+        }
+
+        sleep(2);
+    }
+
+    throw new RuntimeException(
+        "Application $applicationId not found on manager $port"
+    );
+}
+
+function getAgentIdForHost(
+    PDO $pdo,
+    int $hostId
+): int {
+
+    $statement = $pdo->prepare("
+        SELECT id
+        FROM agents
+        WHERE host_id = :host_id
+    ");
+
+    $statement->execute([
+        'host_id' => $hostId
+    ]);
+
+    return (int) $statement->fetchColumn();
+}
+
+function countInstallationJobs(
+    PDO $pdo,
+    int $serverId
+): int {
+
+    $statement = $pdo->prepare("
+        SELECT COUNT(*)
+        FROM installation_jobs
+        WHERE server_id = :server_id
+    ");
+
+    $statement->execute([
+        'server_id' => $serverId
+    ]);
+
+    return (int) $statement->fetchColumn();
+}
+
+// ============================================================
 // 1. DATABASE CONNECTION
 // ============================================================
 
@@ -805,7 +907,306 @@ assertTrue(
 );
 
 // ============================================================
-// 14. SUMMARY
+// 14. MANAGER RESTART AND APPLICATION RESTORATION
+// ============================================================
+
+echo "\n";
+echo "=================================\n";
+echo "Testing Manager A restart recovery\n";
+echo "=================================\n";
+
+$managerAPort = 9000;
+
+$appAId = 'server-' . $serverA['server_id'];
+$appBId = 'server-' . $serverB['server_id'];
+
+// ============================================================
+// 14.1 VERIFY APPLICATION EXISTS BEFORE RESTART
+// ============================================================
+
+$applicationBefore = waitForApplication(
+    $managerAPort,
+    $appAId
+);
+
+assertTrue(
+    $applicationBefore['id'] === $appAId,
+    'Application A exists before restart'
+);
+
+// ============================================================
+// 14.2 RECORD CURRENT AGENT ID
+// ============================================================
+
+$agentIdBefore = getAgentIdForHost(
+    $pdo,
+    $hostA
+);
+
+assertTrue(
+    $agentIdBefore > 0,
+    'Agent A identity recorded'
+);
+
+// ============================================================
+// 14.3 RECORD INSTALLATION JOB COUNT
+// ============================================================
+
+$jobCountBefore = countInstallationJobs(
+    $pdo,
+    $serverA['server_id']
+);
+
+assertTrue(
+    $jobCountBefore > 0,
+    'Installation job exists before restart'
+);
+
+// ============================================================
+// 14.4 STOP MANAGER A
+// ============================================================
+
+$pidFile = '/tmp/manager-a.pid';
+
+assertTrue(
+    file_exists($pidFile),
+    'Manager A PID file exists'
+);
+
+$pid = (int) trim(
+    file_get_contents($pidFile)
+);
+
+assertTrue(
+    $pid > 0,
+    'Manager A PID valid'
+);
+
+exec(
+    'kill ' . $pid,
+    $output,
+    $exitCode
+);
+
+assertTrue(
+    $exitCode === 0,
+    'Manager A stopped'
+);
+
+sleep(5);
+
+// ============================================================
+// 14.5 RESTART MANAGER A
+// ============================================================
+
+$projectRoot = dirname(__DIR__);
+
+$managerDirectory =
+    $projectRoot . '/java-manager';
+
+$command =
+    'cd '
+    . escapeshellarg($managerDirectory)
+    . ' && '
+    . 'HOST_ID=1 '
+    . 'AGENT_NAME=manager-a '
+    . 'AGENT_IDENTITY_FILE='
+    . escapeshellarg(
+        '/tmp/orbiteum-manager-a/agent-identity.properties'
+    )
+    . ' AGENT_ENROLLMENT_TOKEN=test '
+    . 'API_URL='
+    . escapeshellarg(
+        getenv('API_URL')
+        ?: 'http://127.0.0.1:8000'
+    )
+    . ' MANAGER_PORT=9000 '
+    . 'nohup mvn -q exec:java '
+    . '-Dexec.mainClass='
+    . 'com.alexisdamien22.servermanager.Main '
+    . '> /tmp/manager-a-restart.log 2>&1 '
+    . '< /dev/null & echo $!';
+
+$newPid = (int) trim(
+    shell_exec($command)
+);
+
+assertTrue(
+    $newPid > 0,
+    'Manager A restart process launched'
+);
+
+file_put_contents(
+    $pidFile,
+    (string) $newPid
+);
+
+waitForManager(
+    $managerAPort
+);
+
+assertTrue(
+    true,
+    'Manager A restarted successfully'
+);
+
+// ============================================================
+// 14.6 VERIFY AGENT IDENTITY PERSISTED
+// ============================================================
+
+$agentIdAfter = getAgentIdForHost(
+    $pdo,
+    $hostA
+);
+
+assertTrue(
+    $agentIdAfter === $agentIdBefore,
+    'Agent identity preserved after restart'
+);
+
+// ============================================================
+// 14.7 VERIFY APPLICATION RESTORED
+// ============================================================
+
+$applicationAfter = waitForApplication(
+    $managerAPort,
+    $appAId
+);
+
+assertTrue(
+    $applicationAfter['id'] === $appAId,
+    'Application A restored after restart'
+);
+
+// ============================================================
+// 14.8 VERIFY HOST ISOLATION
+// ============================================================
+
+$response = managerRequest(
+    $managerAPort,
+    'GET',
+    '/applications'
+);
+
+$applicationIds = array_column(
+    $response['body'],
+    'id'
+);
+
+assertTrue(
+    !in_array(
+        $appBId,
+        $applicationIds,
+        true
+    ),
+    'Manager A did not restore Server B'
+);
+
+// ============================================================
+// 14.9 VERIFY NO REINSTALLATION
+// ============================================================
+
+$jobCountAfter = countInstallationJobs(
+    $pdo,
+    $serverA['server_id']
+);
+
+assertTrue(
+    $jobCountAfter === $jobCountBefore,
+    'No duplicate installation jobs created'
+);
+
+// ============================================================
+// 14.10 VERIFY RESTORED APPLICATION CAN START
+// ============================================================
+
+$response = managerRequest(
+    $managerAPort,
+    'POST',
+    '/applications/start?id='
+    . urlencode($appAId)
+);
+
+assertTrue(
+    $response['status'] === 200,
+    'Restored application start request succeeded'
+);
+
+sleep(15);
+
+$response = managerRequest(
+    $managerAPort,
+    'GET',
+    '/applications'
+);
+
+$running = false;
+
+foreach ($response['body'] as $app) {
+
+    if (
+        ($app['id'] ?? null) === $appAId
+        && ($app['running'] ?? false) === true
+    ) {
+        $running = true;
+        break;
+    }
+}
+
+assertTrue(
+    $running,
+    'Restored Paper server is running'
+);
+
+// ============================================================
+// 14.11 STOP RESTORED APPLICATION
+// ============================================================
+
+$response = managerRequest(
+    $managerAPort,
+    'POST',
+    '/applications/stop?id='
+    . urlencode($appAId)
+);
+
+assertTrue(
+    $response['status'] === 200,
+    'Restored application stop request succeeded'
+);
+
+sleep(5);
+
+$response = managerRequest(
+    $managerAPort,
+    'GET',
+    '/applications'
+);
+
+$running = false;
+
+foreach ($response['body'] as $app) {
+
+    if (
+        ($app['id'] ?? null) === $appAId
+        && ($app['running'] ?? false) === true
+    ) {
+        $running = true;
+        break;
+    }
+}
+
+assertTrue(
+    !$running,
+    'Restored Paper server stopped'
+);
+
+echo "\n";
+echo "=================================\n";
+echo "Manager restart recovery succeeded\n";
+echo "=================================\n";
+
+// ============================================================
+// SUMMARY
 // ============================================================
 
 echo "\n";
