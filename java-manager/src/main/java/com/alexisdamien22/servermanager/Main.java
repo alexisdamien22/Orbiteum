@@ -13,6 +13,7 @@ import com.alexisdamien22.servermanager.http.CatalogHandler;
 import com.alexisdamien22.servermanager.http.HealthHandler;
 import com.alexisdamien22.servermanager.http.StartApplicationHandler;
 import com.alexisdamien22.servermanager.http.StopApplicationHandler;
+import com.alexisdamien22.servermanager.migration.MigrationService;
 import com.alexisdamien22.servermanager.http.ApplicationLogsHandler;
 import com.alexisdamien22.servermanager.http.ApplicationProcessHandler;
 import com.alexisdamien22.servermanager.http.RestartApplicationHandler;
@@ -85,6 +86,48 @@ public class Main {
                 "Registered agent "
                 + agentInfo.getAgentId()
             );
+
+            MigrationService migrationService =
+                new MigrationService(
+                    apiUrl,
+                    agentInfo,
+                    applicationManager
+                );
+
+            Thread migrationThread = new Thread(() -> {
+
+                while (!Thread.currentThread().isInterrupted()) {
+
+                    try {
+
+                        migrationService.processNext();
+
+                        Thread.sleep(5000);
+
+                    } catch (InterruptedException exception) {
+
+                        Thread.currentThread().interrupt();
+                        break;
+
+                    } catch (Exception exception) {
+
+                        System.err.println(
+                            "Migration polling failed: "
+                            + exception.getMessage()
+                        );
+
+                        try {
+                            Thread.sleep(5000);
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                }
+            });
+
+            migrationThread.setDaemon(true);
+            migrationThread.start();
 
             ApplicationStateService stateService =
                 new ApplicationStateService(

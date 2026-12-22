@@ -6,6 +6,55 @@ require_once __DIR__ . '/../db.php';
 
 class MigrationController
 {
+        private static function authenticatedAgent(
+        PDO $db
+    ): ?array {
+
+        $authorization =
+            $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+
+        if (!str_starts_with(
+            $authorization,
+            'Bearer '
+        )) {
+            http_response_code(401);
+
+            echo json_encode([
+                'error' => 'Missing agent token'
+            ]);
+
+            return null;
+        }
+
+        $token = substr($authorization, 7);
+
+        $statement = $db->prepare("
+            SELECT id, host_id
+            FROM agents
+            WHERE token = :token
+        ");
+
+        $statement->execute([
+            'token' => $token
+        ]);
+
+        $agent = $statement->fetch(
+            PDO::FETCH_ASSOC
+        );
+
+        if (!$agent) {
+            http_response_code(401);
+
+            echo json_encode([
+                'error' => 'Invalid agent token'
+            ]);
+
+            return null;
+        }
+
+        return $agent;
+    }
+
     public static function create(
         array $params = []
     ): void {
@@ -337,5 +386,144 @@ class MigrationController
         }
 
         echo json_encode($migration);
+    }
+
+    public static function claim(
+        array $params = []
+    ): void {
+
+        $db = get_db();
+
+        $agent = self::authenticatedAgent($db);
+
+        if ($agent === null) {
+            return;
+        }
+
+        try {
+
+            $db->beginTransaction();
+
+            $statement = $db->prepare("
+                SELECT
+                    id,
+                    server_id,
+                    source_host_id,
+                    destination_host_id,
+                    status
+                FROM server_migrations
+                WHERE status = 'pending'
+                AND source_host_id = :host_id
+                ORDER BY id
+                LIMIT 1
+                FOR UPDATE SKIP LOCKED
+            ");
+
+            $statement->execute([
+                'host_id' => $agent['host_id']
+            ]);
+
+            $migration = $statement->fetch(
+                PDO::FETCH_ASSOC
+            );
+
+            if (!$migration) {
+
+                $db->commit();
+
+                echo json_encode([
+                    'migration' => null
+                ]);
+
+                return;
+            }
+
+            $update = $db->prepare("
+                UPDATE server_migrations
+                SET
+                    status = 'stopping',
+                    claimed_by_agent_id = :agent_id,
+                    claimed_at = NOW(),
+                    started_at = NOW()
+                WHERE id = :id
+            ");
+
+            $update->execute([
+                'id' => $migration['id'],
+                'agent_id' => $agent['id']
+            ]);
+
+            $db->commit();
+
+            $migration['status'] = 'stopping';
+
+            echo json_encode([
+                'migration' => $migration
+            ]);
+
+        } catch (Throwable $exception) {
+
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+
+            error_log(
+                'Migration claim failed: '
+                . $exception->getMessage()
+            );
+
+            http_response_code(500);
+
+            echo json_encode([
+                'error' => 'Failed to claim migration'
+            ]);
+        }
+    }
+
+    public static function prepared(
+        array $params
+    ): void {
+
+        $db = get_db();
+
+        $agent = self::authenticatedAgent($db);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $statement = $db->prepare("
+            UPDATE server_migrations
+            SET
+                status = 'transferring',
+                progress = 20
+            WHERE id = :id
+            AND source_host_id = :host_id
+            AND claimed_by_agent_id = :agent_id
+            AND status = 'stopping'
+            RETURNING id
+        ");
+
+        $statement->execute([
+            'id' => $params['id'],
+            'host_id' => $agent['host_id'],
+            'agent_id' => $agent['id']
+        ]);
+
+        if (!$statement->fetchColumn()) {
+
+            http_response_code(403);
+
+            echo json_encode([
+                'error' => 'Migration not owned by this agent'
+            ]);
+
+            return;
+        }
+
+        echo json_encode([
+            'success' => true,
+            'status' => 'transferring'
+        ]);
     }
 }

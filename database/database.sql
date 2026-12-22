@@ -503,6 +503,11 @@ CREATE TABLE server_migrations (
 
     destination_host_id BIGINT NOT NULL
         REFERENCES hosts(id) ON DELETE RESTRICT,
+    
+    claimed_by_agent_id INTEGER
+    REFERENCES agents(id) ON DELETE SET NULL,
+
+    claimed_at TIMESTAMP,
 
     status VARCHAR(30) NOT NULL DEFAULT 'pending'
         CHECK (
@@ -604,6 +609,9 @@ CREATE INDEX idx_server_migrations_destination
 
 CREATE INDEX idx_server_migrations_status
     ON server_migrations(status);
+
+CREATE INDEX idx_server_migrations_claimed_by
+    ON server_migrations(claimed_by_agent_id);
 
 -- ============================================================
 -- 17. DEFAULT UPDATED_AT TRIGGER

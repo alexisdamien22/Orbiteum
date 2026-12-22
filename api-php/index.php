@@ -112,5 +112,7 @@ $router->get('/api/frontend-config', [FrontendConfigController::class, 'get']);
 $router->post('/api/migrations',[MigrationController::class, 'create']);
 $router->get('/api/migrations',[MigrationController::class, 'list']);
 $router->get('/api/migrations/:id',[MigrationController::class, 'get']);
+$router->post('/api/agents/migrations/claim',[MigrationController::class, 'claim']);
+$router->post('/api/agents/migrations/:id/prepared',[MigrationController::class, 'prepared']);
 
 $router->dispatch();

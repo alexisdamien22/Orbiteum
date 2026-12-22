@@ -314,6 +314,10 @@ jobs:
         run: |
           php tests/migration-integration.php
 
+      - name: Run Migration Preparation Integration
+        run: |
+          php tests/migration-preparation-integration.php
+
       - name: Manager Logs
         if: always()
         run: |
