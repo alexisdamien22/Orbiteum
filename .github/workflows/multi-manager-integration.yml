@@ -176,6 +176,28 @@ jobs:
 
       - name: Run multi-manager integration test
         run: |
+          echo "========== MANAGER PROCESSES =========="
+
+          ps aux | grep '[j]ava' || true
+
+          echo "========== MANAGER A LOG =========="
+
+          cat /tmp/orbiteum-manager-a/manager.log || true
+
+          echo "========== MANAGER B LOG =========="
+
+          cat /tmp/orbiteum-manager-b/manager.log || true
+
+          echo "========== REGISTERED AGENTS =========="
+
+          PGPASSWORD="$DB_PASS" psql \
+            -h "$DB_HOST" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -c "SELECT id, name, host_id, version, last_seen FROM agents;"
+
+          echo "========== RUNNING TEST =========="
+
           php tests/multi-manager-integration.php
 
       - name: Show manager logs
