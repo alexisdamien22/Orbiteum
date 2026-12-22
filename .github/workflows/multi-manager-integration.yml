@@ -237,8 +237,15 @@ jobs:
           exit 1
 
       - name: Start Manager B
+        shell: bash
         run: |
-          cd java-manager
+          set -e
+
+          mkdir -p /tmp/orbiteum-manager-b
+
+          cd "$GITHUB_WORKSPACE/java-manager"
+
+          echo "Starting Manager B..."
 
           HOST_ID=2 \
           AGENT_NAME=manager-b \
@@ -246,11 +253,20 @@ jobs:
           AGENT_ENROLLMENT_TOKEN=test \
           API_URL="$API_URL" \
           MANAGER_PORT=9001 \
-          mvn -q exec:java \
+          nohup mvn -q exec:java \
             -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
-            > /tmp/manager-b.log 2>&1 &
+            > /tmp/manager-b.log 2>&1 < /dev/null &
 
           echo $! > /tmp/manager-b.pid
+
+          sleep 5
+
+          echo "Manager B PID: $(cat /tmp/manager-b.pid)"
+
+          ps -p "$(cat /tmp/manager-b.pid)" -f || true
+
+          echo "========== MANAGER B LOG =========="
+          cat /tmp/manager-b.log || true
 
       - name: Wait For Manager B
         run: |
