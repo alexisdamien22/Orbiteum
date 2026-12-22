@@ -1117,6 +1117,7 @@ $command =
     . ' && '
     . 'HOST_ID=1 '
     . 'AGENT_NAME=manager-a '
+    . 'ENABLE_TEST_ENDPOINTS=true'
     . 'AGENT_IDENTITY_FILE='
     . escapeshellarg(
         '/tmp/orbiteum-manager-a/agent-identity.properties'
@@ -1523,6 +1524,183 @@ assertTrue(
 echo "\n";
 echo "=================================\n";
 echo "Application state synchronization succeeded\n";
+echo "=================================\n";
+
+// ============================================================
+// 16. UNEXPECTED APPLICATION CRASH DETECTION
+// ============================================================
+
+echo "\n";
+echo "=================================\n";
+echo "Testing unexpected application crash\n";
+echo "=================================\n";
+
+$serverAId = $serverA['server_id'];
+
+$appAId = 'server-' . $serverAId;
+
+$managerAPort = 9000;
+
+// ============================================================
+// 16.1 START PAPER
+// ============================================================
+
+$response = managerRequest(
+    $managerAPort,
+    'POST',
+    '/applications/start?id='
+    . urlencode($appAId)
+);
+
+assertTrue(
+    $response['status'] === 200,
+    'Paper start request succeeded'
+);
+
+waitForApplicationRunning(
+    $managerAPort,
+    $appAId,
+    true
+);
+
+waitForServerStatus(
+    $pdo,
+    $serverAId,
+    'running'
+);
+
+echo "[PASS] Paper running before crash\n";
+
+// ============================================================
+// 16.2 GET PAPER PROCESS ID
+// ============================================================
+
+$response = managerRequest(
+    $managerAPort,
+    'GET',
+    '/applications/process?id='
+    . urlencode($appAId)
+);
+
+assertTrue(
+    $response['status'] === 200,
+    'Paper process endpoint available'
+);
+
+$pid = (int) (
+    $response['body']['pid'] ?? 0
+);
+
+assertTrue(
+    $pid > 0,
+    'Paper process ID retrieved'
+);
+
+// ============================================================
+// 16.3 TERMINATE PAPER UNEXPECTEDLY
+// ============================================================
+
+echo "[STEP] Simulating unexpected Paper crash\n";
+
+exec(
+    'kill -9 ' . escapeshellarg((string) $pid),
+    $output,
+    $exitCode
+);
+
+assertTrue(
+    $exitCode === 0,
+    'Paper process terminated unexpectedly'
+);
+
+// ============================================================
+// 16.4 VERIFY DATABASE STATUS
+// ============================================================
+
+waitForServerStatus(
+    $pdo,
+    $serverAId,
+    'error'
+);
+
+assertTrue(
+    true,
+    'PostgreSQL status updated to error'
+);
+
+// ============================================================
+// 16.5 VERIFY PROCESS NO LONGER RUNNING
+// ============================================================
+
+waitForApplicationRunning(
+    $managerAPort,
+    $appAId,
+    false
+);
+
+assertTrue(
+    true,
+    'Paper removed from running applications'
+);
+
+// ============================================================
+// 16.6 VERIFY APPLICATION CAN RESTART
+// ============================================================
+
+$response = managerRequest(
+    $managerAPort,
+    'POST',
+    '/applications/start?id='
+    . urlencode($appAId)
+);
+
+assertTrue(
+    $response['status'] === 200,
+    'Paper restart request succeeded'
+);
+
+waitForApplicationRunning(
+    $managerAPort,
+    $appAId,
+    true
+);
+
+waitForServerStatus(
+    $pdo,
+    $serverAId,
+    'running'
+);
+
+assertTrue(
+    true,
+    'Paper recovered after crash'
+);
+
+// ============================================================
+// 16.7 CLEAN SHUTDOWN
+// ============================================================
+
+$response = managerRequest(
+    $managerAPort,
+    'POST',
+    '/applications/stop?id='
+    . urlencode($appAId)
+);
+
+assertTrue(
+    $response['status'] === 200,
+    'Paper stopped after recovery'
+);
+
+waitForServerStatus(
+    $pdo,
+    $serverAId,
+    'stopped'
+);
+
+echo "\n";
+echo "=================================\n";
+echo "Unexpected crash detection succeeded\n";
 echo "=================================\n";
 
 // ============================================================

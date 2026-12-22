@@ -188,6 +188,7 @@ jobs:
           AGENT_ENROLLMENT_TOKEN=test \
           API_URL="$API_URL" \
           MANAGER_PORT=9000 \
+          ENABLE_TEST_ENDPOINTS=true \
           nohup mvn -q exec:java \
             -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
             > /tmp/manager-a.log 2>&1 < /dev/null &

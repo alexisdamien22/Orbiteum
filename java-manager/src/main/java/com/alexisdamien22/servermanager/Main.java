@@ -14,6 +14,7 @@ import com.alexisdamien22.servermanager.http.HealthHandler;
 import com.alexisdamien22.servermanager.http.StartApplicationHandler;
 import com.alexisdamien22.servermanager.http.StopApplicationHandler;
 import com.alexisdamien22.servermanager.http.ApplicationLogsHandler;
+import com.alexisdamien22.servermanager.http.ApplicationProcessHandler;
 import com.alexisdamien22.servermanager.http.RestartApplicationHandler;
 import com.alexisdamien22.servermanager.agent.AgentHeartbeatService;
 import com.alexisdamien22.servermanager.application.ApplicationRestorationService;
@@ -248,6 +249,19 @@ public class Main {
             "/catalog",
             new CatalogHandler()
         );
+
+        if (
+            "true".equalsIgnoreCase(
+                System.getenv("ENABLE_TEST_ENDPOINTS")
+            )
+        ) {
+            server.createContext(
+                "/applications/process",
+                new ApplicationProcessHandler(
+                    applicationManager
+                )
+            );
+        }
 
         server.start();
     }
