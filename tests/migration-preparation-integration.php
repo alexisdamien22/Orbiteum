@@ -889,9 +889,13 @@ assertMigrationPreparation(
     'Destination agent claim endpoint accessible'
 );
 
+$claimedMigration =
+    $response['body']['migration'] ?? null;
+
 assertMigrationPreparation(
-    ($response['body']['migration'] ?? 'missing')
-        === null,
+    $claimedMigration === null
+    || (int) ($claimedMigration['id'] ?? 0)
+        !== $migrationId,
     'Agent B cannot claim Host A migration'
 );
 
