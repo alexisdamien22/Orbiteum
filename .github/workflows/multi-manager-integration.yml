@@ -69,7 +69,7 @@ jobs:
             -h localhost \
             -U postgres \
             -d server_manager \
-            -f database.sql
+            -f database/database.sql
 
       - name: Create fake remote host
         env:
