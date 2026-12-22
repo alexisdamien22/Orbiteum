@@ -2,6 +2,21 @@
 
 declare(strict_types=1);
 
+// ============================================================
+// MULTI-MANAGER INTEGRATION TEST
+//
+// Tests:
+// 1. Two hosts exist
+// 2. Two independent agents registered
+// 3. Unique agent identities
+// 4. One agent per host
+// 5. Agent heartbeats
+// 6. Host-specific installation job creation
+// 7. Correct job claiming
+// 8. Cross-host access rejection
+// 9. Legitimate job execution and failure reporting
+// ============================================================
+
 function assertTrue(
     bool $condition,
     string $message
@@ -178,6 +193,10 @@ function waitForTerminalStatus(
     );
 }
 
+// ============================================================
+// 1. DATABASE CONNECTION
+// ============================================================
+
 $pdo = new PDO(
     sprintf(
         'pgsql:host=%s;port=%s;dbname=%s',
@@ -206,6 +225,10 @@ echo "=================================\n";
 echo "Multi-manager integration test\n";
 echo "=================================\n";
 
+// ============================================================
+// 2. VERIFY HOSTS
+// ============================================================
+
 $statement = $pdo->prepare("
     SELECT id
     FROM hosts
@@ -230,6 +253,10 @@ assertTrue(
     $hostA !== $hostB,
     'Hosts have different IDs'
 );
+
+// ============================================================
+// 3. WAIT FOR BOTH AGENTS
+// ============================================================
 
 echo "Waiting for agent registration...\n";
 
@@ -271,6 +298,10 @@ assertTrue(
     'Both managers registered'
 );
 
+// ============================================================
+// 4. IDENTIFY AGENTS
+// ============================================================
+
 $agentA = null;
 $agentB = null;
 
@@ -311,6 +342,10 @@ assertTrue(
     'Managers have different authentication tokens'
 );
 
+// ============================================================
+// 5. VERIFY ONE AGENT PER HOST
+// ============================================================
+
 $statement = $pdo->prepare("
     SELECT
         host_id,
@@ -338,6 +373,10 @@ foreach (
     );
 }
 
+// ============================================================
+// 6. VERIFY HEARTBEATS
+// ============================================================
+
 foreach ([$agentA, $agentB] as $agent) {
 
     assertTrue(
@@ -347,6 +386,10 @@ foreach ([$agentA, $agentB] as $agent) {
         . ' has a heartbeat timestamp'
     );
 }
+
+// ============================================================
+// 7. GET MINECRAFT GAME AND PAPER SOFTWARE
+// ============================================================
 
 $gameId = (int) $pdo->query("
     SELECT id
@@ -376,6 +419,14 @@ assertTrue(
     $softwareId > 0,
     'Paper software found'
 );
+
+// ============================================================
+// 8. CREATE INSTALLATION JOBS THROUGH SERVER API
+// ============================================================
+
+// Deliberately invalid installer slugs allow us to test
+// job claiming and failure reporting without downloading
+// a real Minecraft server.
 
 function createTestServer(
     int $hostId,
@@ -443,6 +494,10 @@ $jobBId = $serverB['job_id'];
 echo "Job A: $jobAId\n";
 echo "Job B: $jobBId\n";
 
+// ============================================================
+// 9. WAIT FOR JOB CLAIMING
+// ============================================================
+
 echo "Waiting for both managers to claim jobs...\n";
 
 $jobA = waitForClaim(
@@ -483,6 +538,10 @@ assertTrue(
     'Both jobs have claim timestamps'
 );
 
+// ============================================================
+// 10. VERIFY CROSS-HOST ACCESS IS REJECTED
+// ============================================================
+
 $operations = [
     'start',
     'complete',
@@ -494,6 +553,8 @@ foreach ($operations as $operation) {
     $payload = $operation === 'fail'
         ? ['error' => 'Unauthorized test']
         : null;
+
+    // Agent A attempts to modify Agent B's job.
 
     $response = apiRequest(
         'POST',
@@ -507,6 +568,8 @@ foreach ($operations as $operation) {
         "Agent A cannot $operation Job B"
     );
 
+    // Agent B attempts to modify Agent A's job.
+
     $response = apiRequest(
         'POST',
         "/api/jobs/$jobAId/$operation",
@@ -519,6 +582,10 @@ foreach ($operations as $operation) {
         "Agent B cannot $operation Job A"
     );
 }
+
+// ============================================================
+// 11. VERIFY UNAUTHENTICATED ACCESS IS REJECTED
+// ============================================================
 
 $response = apiRequest(
     'POST',
@@ -539,6 +606,10 @@ assertTrue(
     $response['status'] === 401,
     'Unauthenticated job claiming rejected'
 );
+
+// ============================================================
+// 12. VERIFY JOB EXECUTION RESULTS
+// ============================================================
 
 echo "Waiting for job execution results...\n";
 
@@ -581,6 +652,161 @@ assertTrue(
         === (int) $agentB['id'],
     'Job B ownership preserved'
 );
+
+// ============================================================
+// 13. VERIFY APPLICATION ISOLATION
+// ============================================================
+
+echo "Verifying application isolation...\n";
+
+function managerRequest(
+    int $port,
+    string $method,
+    string $path
+): array {
+
+    $url =
+        "http://127.0.0.1:$port"
+        . $path;
+
+    $context = stream_context_create([
+        'http' => [
+            'method' => $method,
+            'ignore_errors' => true,
+            'timeout' => 30
+        ]
+    ]);
+
+    $response = file_get_contents(
+        $url,
+        false,
+        $context
+    );
+
+    if ($response === false) {
+        throw new RuntimeException(
+            "Manager request failed: $url"
+        );
+    }
+
+    $statusLine = $http_response_header[0] ?? '';
+
+    preg_match(
+        '/\s(\d{3})\s/',
+        $statusLine,
+        $matches
+    );
+
+    return [
+        'status' => (int) ($matches[1] ?? 0),
+        'body' => json_decode(
+            $response,
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        )
+    ];
+}
+
+$managerAPort = 9000;
+$managerBPort = 9001;
+
+$appAId = 'server-' . $serverA['server_id'];
+$appBId = 'server-' . $serverB['server_id'];
+
+$responseA = managerRequest(
+    $managerAPort,
+    'GET',
+    '/applications'
+);
+
+$responseB = managerRequest(
+    $managerBPort,
+    'GET',
+    '/applications'
+);
+
+assertTrue(
+    $responseA['status'] === 200,
+    'Manager A application endpoint available'
+);
+
+assertTrue(
+    $responseB['status'] === 200,
+    'Manager B application endpoint available'
+);
+
+$appsA = array_column(
+    $responseA['body'],
+    'id'
+);
+
+$appsB = array_column(
+    $responseB['body'],
+    'id'
+);
+
+assertTrue(
+    !in_array($appBId, $appsA, true),
+    'Manager A cannot see Server B'
+);
+
+assertTrue(
+    !in_array($appAId, $appsB, true),
+    'Manager B cannot see Server A'
+);
+
+$response = managerRequest(
+    $managerAPort,
+    'POST',
+    '/applications/start?id='
+    . urlencode($appBId)
+);
+
+assertTrue(
+    $response['status'] === 404,
+    'Manager A cannot start Server B'
+);
+
+$response = managerRequest(
+    $managerBPort,
+    'POST',
+    '/applications/start?id='
+    . urlencode($appAId)
+);
+
+assertTrue(
+    $response['status'] === 404,
+    'Manager B cannot start Server A'
+);
+
+$response = managerRequest(
+    $managerAPort,
+    'POST',
+    '/applications/stop?id='
+    . urlencode($appBId)
+);
+
+assertTrue(
+    $response['status'] === 404,
+    'Manager A cannot stop Server B'
+);
+
+$response = managerRequest(
+    $managerBPort,
+    'POST',
+    '/applications/stop?id='
+    . urlencode($appAId)
+);
+
+assertTrue(
+    $response['status'] === 404,
+    'Manager B cannot stop Server A'
+);
+
+// ============================================================
+// 14. SUMMARY
+// ============================================================
 
 echo "\n";
 echo "=================================\n";
