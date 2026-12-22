@@ -221,4 +221,113 @@ class AgentApplicationsController
             'servers' => $servers
         ]);
     }
+
+    public static function updateStatus(
+        array $params
+    ): void {
+
+        $authorization =
+            $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+
+        if (!str_starts_with(
+            $authorization,
+            'Bearer '
+        )) {
+            http_response_code(401);
+
+            echo json_encode([
+                'error' => 'Missing agent token'
+            ]);
+
+            return;
+        }
+
+        $token = substr($authorization, 7);
+
+        $db = get_db();
+
+        $agentStmt = $db->prepare("
+            SELECT id, host_id
+            FROM agents
+            WHERE token = :token
+        ");
+
+        $agentStmt->execute([
+            'token' => $token
+        ]);
+
+        $agent = $agentStmt->fetch(
+            PDO::FETCH_ASSOC
+        );
+
+        if (!$agent) {
+            http_response_code(401);
+
+            echo json_encode([
+                'error' => 'Invalid agent token'
+            ]);
+
+            return;
+        }
+
+        $body = json_decode(
+            file_get_contents('php://input'),
+            true
+        );
+
+        $allowedStatuses = [
+            'stopped',
+            'starting',
+            'running',
+            'stopping',
+            'restarting',
+            'error'
+        ];
+
+        if (
+            !is_array($body)
+            || !isset($body['status'])
+            || !in_array(
+                $body['status'],
+                $allowedStatuses,
+                true
+            )
+        ) {
+            http_response_code(400);
+
+            echo json_encode([
+                'error' => 'Invalid server status'
+            ]);
+
+            return;
+        }
+
+        $statement = $db->prepare("
+            UPDATE servers
+            SET status = :status
+            WHERE id = :server_id
+            AND host_id = :host_id
+            RETURNING id
+        ");
+
+        $statement->execute([
+            'status' => $body['status'],
+            'server_id' => $params['id'],
+            'host_id' => $agent['host_id']
+        ]);
+
+        if (!$statement->fetchColumn()) {
+            http_response_code(404);
+
+            echo json_encode([
+                'error' => 'Server not found for this agent'
+            ]);
+
+            return;
+        }
+
+        echo json_encode([
+            'updated' => true
+        ]);
+    }
 }

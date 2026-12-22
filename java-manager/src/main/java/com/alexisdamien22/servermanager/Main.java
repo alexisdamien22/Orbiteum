@@ -17,6 +17,7 @@ import com.alexisdamien22.servermanager.http.ApplicationLogsHandler;
 import com.alexisdamien22.servermanager.http.RestartApplicationHandler;
 import com.alexisdamien22.servermanager.agent.AgentHeartbeatService;
 import com.alexisdamien22.servermanager.application.ApplicationRestorationService;
+import com.alexisdamien22.servermanager.application.ApplicationStateService;
 import com.sun.net.httpserver.HttpServer;
 
 import java.net.InetSocketAddress;
@@ -82,6 +83,42 @@ public class Main {
             System.out.println(
                 "Registered agent "
                 + agentInfo.getAgentId()
+            );
+
+            ApplicationStateService stateService =
+                new ApplicationStateService(
+                    apiUrl,
+                    agentInfo
+                );
+
+            applicationManager.setLifecycleListener(
+                (applicationId, status) -> {
+
+                    if (!applicationId.startsWith("server-")) {
+                        return;
+                    }
+
+                    try {
+
+                        long serverId = Long.parseLong(
+                            applicationId.substring(7)
+                        );
+
+                        stateService.updateStatus(
+                            serverId,
+                            status
+                        );
+
+                    } catch (Exception exception) {
+
+                        System.err.println(
+                            "Failed synchronizing application "
+                            + applicationId
+                            + ": "
+                            + exception.getMessage()
+                        );
+                    }
+                }
             );
 
             AgentHeartbeatService

@@ -44,6 +44,7 @@ $router->post('/api/agents/heartbeat',[AgentsController::class, 'heartbeat']);
 //AGENT APPLICATION ROUTES
 $router->put('/api/agents/servers/:id/runtime-config',[AgentApplicationsController::class, 'updateRuntimeConfig']);
 $router->get('/api/agents/servers',[AgentApplicationsController::class, 'listRestorable']);
+$router->put('/api/agents/servers/:id/status',[AgentApplicationsController::class, 'updateStatus']);
 
 // SERVER ROUTES
 $router->get('/api/servers', [ServersController::class, 'list']);

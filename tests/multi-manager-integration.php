@@ -296,6 +296,113 @@ function countInstallationJobs(
 }
 
 // ============================================================
+// APPLICATION STATE SYNCHRONIZATION HELPERS
+// ============================================================
+
+function getServerStatus(
+    PDO $pdo,
+    int $serverId
+): string {
+
+    $statement = $pdo->prepare("
+        SELECT status
+        FROM servers
+        WHERE id = :id
+    ");
+
+    $statement->execute([
+        'id' => $serverId
+    ]);
+
+    $status = $statement->fetchColumn();
+
+    if ($status === false) {
+        throw new RuntimeException(
+            "Server $serverId not found"
+        );
+    }
+
+    return (string) $status;
+}
+
+function waitForServerStatus(
+    PDO $pdo,
+    int $serverId,
+    string $expectedStatus,
+    int $timeoutSeconds = 60
+): void {
+
+    $deadline = time() + $timeoutSeconds;
+
+    $lastStatus = '';
+
+    while (time() < $deadline) {
+
+        $lastStatus = getServerStatus(
+            $pdo,
+            $serverId
+        );
+
+        if ($lastStatus === $expectedStatus) {
+            return;
+        }
+
+        sleep(2);
+    }
+
+    throw new RuntimeException(
+        "Server $serverId expected status "
+        . "'$expectedStatus', got '$lastStatus'"
+    );
+}
+
+function waitForApplicationRunning(
+    int $port,
+    string $applicationId,
+    bool $expectedRunning,
+    int $timeoutSeconds = 60
+): void {
+
+    $deadline = time() + $timeoutSeconds;
+
+    while (time() < $deadline) {
+
+        $response = managerRequest(
+            $port,
+            'GET',
+            '/applications'
+        );
+
+        if ($response['status'] === 200) {
+
+            foreach ($response['body'] as $app) {
+
+                if (
+                    ($app['id'] ?? null)
+                    === $applicationId
+                ) {
+
+                    if (
+                        ($app['running'] ?? false)
+                        === $expectedRunning
+                    ) {
+                        return;
+                    }
+                }
+            }
+        }
+
+        sleep(2);
+    }
+
+    throw new RuntimeException(
+        "Application $applicationId did not reach "
+        . ($expectedRunning ? 'running' : 'stopped')
+        . " state"
+    );
+}
+
+// ============================================================
 // 1. DATABASE CONNECTION
 // ============================================================
 
@@ -1203,6 +1310,219 @@ assertTrue(
 echo "\n";
 echo "=================================\n";
 echo "Manager restart recovery succeeded\n";
+echo "=================================\n";
+
+// ============================================================
+// 15. APPLICATION STATE SYNCHRONIZATION
+// ============================================================
+
+echo "\n";
+echo "=================================\n";
+echo "Testing application state synchronization\n";
+echo "=================================\n";
+
+$serverAId = $serverA['server_id'];
+
+$appAId = 'server-' . $serverAId;
+
+$managerAPort = 9000;
+
+// ============================================================
+// 15.1 VERIFY SERVER IS STOPPED
+// ============================================================
+
+$response = managerRequest(
+    $managerAPort,
+    'GET',
+    '/applications'
+);
+
+$applicationFound = false;
+
+foreach ($response['body'] as $app) {
+
+    if (($app['id'] ?? null) === $appAId) {
+
+        $applicationFound = true;
+
+        assertTrue(
+            ($app['running'] ?? true) === false,
+            'Server A initially stopped'
+        );
+
+        break;
+    }
+}
+
+assertTrue(
+    $applicationFound,
+    'Server A registered in Manager A'
+);
+
+// ============================================================
+// 15.2 START SERVER A
+// ============================================================
+
+echo "[STEP] Starting Server A\n";
+
+$response = managerRequest(
+    $managerAPort,
+    'POST',
+    '/applications/start?id='
+    . urlencode($appAId)
+);
+
+assertTrue(
+    $response['status'] === 200,
+    'Server A start request succeeded'
+);
+
+waitForApplicationRunning(
+    $managerAPort,
+    $appAId,
+    true
+);
+
+assertTrue(
+    true,
+    'Server A process running'
+);
+
+waitForServerStatus(
+    $pdo,
+    $serverAId,
+    'running'
+);
+
+assertTrue(
+    true,
+    'PostgreSQL status updated to running'
+);
+
+// ============================================================
+// 15.3 STOP SERVER A
+// ============================================================
+
+echo "[STEP] Stopping Server A\n";
+
+$response = managerRequest(
+    $managerAPort,
+    'POST',
+    '/applications/stop?id='
+    . urlencode($appAId)
+);
+
+assertTrue(
+    $response['status'] === 200,
+    'Server A stop request succeeded'
+);
+
+waitForApplicationRunning(
+    $managerAPort,
+    $appAId,
+    false
+);
+
+assertTrue(
+    true,
+    'Server A process stopped'
+);
+
+waitForServerStatus(
+    $pdo,
+    $serverAId,
+    'stopped'
+);
+
+assertTrue(
+    true,
+    'PostgreSQL status updated to stopped'
+);
+
+// ============================================================
+// 15.4 VERIFY CROSS-HOST STATUS UPDATE REJECTED
+// ============================================================
+
+echo "[STEP] Testing cross-host status update\n";
+
+$response = apiRequest(
+    'PUT',
+    '/api/agents/servers/'
+    . $serverAId
+    . '/status',
+    [
+        'status' => 'running'
+    ],
+    $agentB['token']
+);
+
+assertTrue(
+    $response['status'] === 404,
+    'Agent B cannot update Server A status'
+);
+
+assertTrue(
+    getServerStatus(
+        $pdo,
+        $serverAId
+    ) === 'stopped',
+    'Server A status unchanged after unauthorized update'
+);
+
+// ============================================================
+// 15.5 VERIFY INVALID STATUS REJECTED
+// ============================================================
+
+$response = apiRequest(
+    'PUT',
+    '/api/agents/servers/'
+    . $serverAId
+    . '/status',
+    [
+        'status' => 'invalid_status'
+    ],
+    $agentA['token']
+);
+
+assertTrue(
+    $response['status'] === 400,
+    'Invalid server status rejected'
+);
+
+// ============================================================
+// 15.6 VERIFY UNAUTHENTICATED UPDATE REJECTED
+// ============================================================
+
+$response = apiRequest(
+    'PUT',
+    '/api/agents/servers/'
+    . $serverAId
+    . '/status',
+    [
+        'status' => 'running'
+    ]
+);
+
+assertTrue(
+    $response['status'] === 401,
+    'Unauthenticated status update rejected'
+);
+
+// ============================================================
+// 15.7 VERIFY FINAL STATE
+// ============================================================
+
+assertTrue(
+    getServerStatus(
+        $pdo,
+        $serverAId
+    ) === 'stopped',
+    'Server A final status is stopped'
+);
+
+echo "\n";
+echo "=================================\n";
+echo "Application state synchronization succeeded\n";
 echo "=================================\n";
 
 // ============================================================

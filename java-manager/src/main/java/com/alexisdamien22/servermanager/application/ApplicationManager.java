@@ -6,13 +6,16 @@ import com.alexisdamien22.servermanager.console.ConsoleReader;
 
 import java.io.IOException;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.Collection;
+import java.util.Map;
+import java.util.Set;
+
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 public class ApplicationManager {
 
-	private final Map<String, ApplicationConfig>
+    private final Map<String, ApplicationConfig>
         configuredApplications =
         new ConcurrentHashMap<>();
 
@@ -20,106 +23,245 @@ public class ApplicationManager {
         runningApplications =
         new ConcurrentHashMap<>();
 
+    private final Set<String> intentionalStops =
+        ConcurrentHashMap.newKeySet();
+
     private final ApplicationLauncher launcher =
         new ApplicationLauncher();
 
-	private final ConsoleManager consoleManager =
+    private final ConsoleManager consoleManager =
         new ConsoleManager();
 
-	public ConsoleManager getConsoleManager() {
-		return consoleManager;
-	}
-	
-	public ApplicationManager() {
-	}
+    private volatile ApplicationLifecycleListener
+        lifecycleListener;
+
+    public ApplicationManager() {
+    }
+
+    public ConsoleManager getConsoleManager() {
+        return consoleManager;
+    }
+
+    public void setLifecycleListener(
+            ApplicationLifecycleListener listener) {
+
+        this.lifecycleListener = listener;
+    }
+
+    private void notifyState(
+            String applicationId,
+            String status) {
+
+        ApplicationLifecycleListener listener =
+            lifecycleListener;
+
+        if (listener == null) {
+            return;
+        }
+
+        try {
+
+            listener.onStateChanged(
+                applicationId,
+                status
+            );
+
+        } catch (Exception exception) {
+
+            System.err.println(
+                "Failed notifying application state "
+                + applicationId
+                + ": "
+                + exception.getMessage()
+            );
+        }
+    }
 
     public synchronized ManagedApplication startApplication(
-        ApplicationConfig config)
-        throws IOException {
+            ApplicationConfig config)
+            throws IOException {
 
-		if (isRunning(config.getId())) {
-			return runningApplications.get(
-				config.getId()
-			);
-		}
+        String id = config.getId();
 
-		Process process =
-			launcher.launch(config);
+        if (isRunning(id)) {
+            return runningApplications.get(id);
+        }
 
-		Thread consoleThread =
-			new Thread(
-				new ConsoleReader(
-					config.getId(),
-					process.getInputStream(),
-					consoleManager
-				)
-			);
+        notifyState(id, "starting");
 
-		consoleThread.setDaemon(true);
+        try {
 
-		consoleThread.start();
+            Process process =
+                launcher.launch(config);
 
-		ManagedApplication application =
-			new ManagedApplication(
-				config,
-				process
-			);
+            Thread consoleThread =
+                new Thread(
+                    new ConsoleReader(
+                        id,
+                        process.getInputStream(),
+                        consoleManager
+                    )
+                );
 
-		runningApplications.put(
-			config.getId(),
-			application
-		);
+            consoleThread.setDaemon(true);
+            consoleThread.start();
 
-		return application;
-	}
+            ManagedApplication application =
+                new ManagedApplication(
+                    config,
+                    process
+                );
 
-	public ManagedApplication startApplication(
-        String id)
-		throws IOException {
+            runningApplications.put(
+                id,
+                application
+            );
 
-		ApplicationConfig config =
-			configuredApplications.get(id);
+            process.onExit().thenAccept(
+                exitedProcess -> {
 
-		if (config == null) {
+                    boolean removed =
+                        runningApplications.remove(
+                            id,
+                            application
+                        );
 
+                    if (!removed) {
+                        return;
+                    }
 
-			throw new IllegalArgumentException(
-				"Unknown application: " + id
-			);
-		}
+                    if (intentionalStops.remove(id)) {
 
-		return startApplication(config);
-	}
+                        notifyState(
+                            id,
+                            "stopped"
+                        );
 
-    public boolean stopApplication(
-        String id) {
+                    } else {
 
-		ManagedApplication application =
-			runningApplications.get(id);
+                        notifyState(
+                            id,
+                            "error"
+                        );
+                    }
+                }
+            );
 
-		if (application == null) {
+            notifyState(id, "running");
 
-			return false;
-		}
+            return application;
 
-		Process process =
-			application.getProcess();
+        } catch (IOException exception) {
 
-		process.destroy();
+            notifyState(id, "error");
 
-		runningApplications.remove(id);
+            throw exception;
+        }
+    }
 
-		return true;
-	}
+    public ManagedApplication startApplication(
+            String id)
+            throws IOException {
 
-	public ManagedApplication restartApplication(
-        String id)
-        throws IOException {
+        ApplicationConfig config =
+            configuredApplications.get(id);
 
-		stopApplication(id);
+        if (config == null) {
 
-		return startApplication(id);
-	}
+            throw new IllegalArgumentException(
+                "Unknown application: " + id
+            );
+        }
+
+        return startApplication(config);
+    }
+
+    public synchronized boolean stopApplication(
+            String id) {
+
+        ManagedApplication application =
+            runningApplications.get(id);
+
+        if (application == null) {
+            return false;
+        }
+
+        Process process =
+            application.getProcess();
+
+        intentionalStops.add(id);
+
+        notifyState(id, "stopping");
+
+        process.destroy();
+
+        try {
+
+            boolean exited =
+                process.waitFor(
+                    10,
+                    TimeUnit.SECONDS
+                );
+
+            if (!exited) {
+
+                process.destroyForcibly();
+
+                exited = process.waitFor(
+                    5,
+                    TimeUnit.SECONDS
+                );
+            }
+
+            if (!exited) {
+
+                notifyState(id, "error");
+
+                return false;
+            }
+
+            runningApplications.remove(
+                id,
+                application
+            );
+
+            intentionalStops.remove(id);
+
+            notifyState(id, "stopped");
+
+            return true;
+
+        } catch (InterruptedException exception) {
+
+            Thread.currentThread().interrupt();
+
+            notifyState(id, "error");
+
+            return false;
+        }
+    }
+
+    public synchronized ManagedApplication restartApplication(
+            String id)
+            throws IOException {
+
+        if (isRunning(id)) {
+
+            boolean stopped =
+                stopApplication(id);
+
+            if (!stopped) {
+
+                throw new IOException(
+                    "Failed stopping application "
+                    + id
+                    + " before restart"
+                );
+            }
+        }
+
+        return startApplication(id);
+    }
 
     public boolean isRunning(
             String id) {
@@ -133,7 +275,10 @@ public class ApplicationManager {
 
         if (!application.isRunning()) {
 
-            runningApplications.remove(id);
+            runningApplications.remove(
+                id,
+                application
+            );
 
             return false;
         }
@@ -144,48 +289,44 @@ public class ApplicationManager {
     public ManagedApplication getApplication(
             String id) {
 
-		return runningApplications.get(id);
-	}
+        return runningApplications.get(id);
+    }
 
-	public int getRunningCount() {
+    public int getRunningCount() {
 
-		return runningApplications.size();
-	}
+        return runningApplications.size();
+    }
 
-	public Collection<ManagedApplication>
-		getRunningApplications() {
+    public Collection<ManagedApplication>
+        getRunningApplications() {
 
-		return runningApplications.values();
-	}
+        return runningApplications.values();
+    }
 
-	public Collection<ApplicationConfig>
+    public Collection<ApplicationConfig>
         getConfiguredApplications() {
 
-		return configuredApplications.values();
-	}
+        return configuredApplications.values();
+    }
 
-	public ApplicationConfig getConfiguredApplication(
-        String id) {
+    public ApplicationConfig getConfiguredApplication(
+            String id) {
 
-		return configuredApplications.get(
-			id
-		);
-	}
+        return configuredApplications.get(id);
+    }
 
-	public void registerApplication(
-        ApplicationConfig config) {
+    public void registerApplication(
+            ApplicationConfig config) {
 
-		configuredApplications.put(
-			config.getId(),
-			config
-		);
-	}
+        configuredApplications.put(
+            config.getId(),
+            config
+        );
+    }
 
-	public void unregisterApplication(
-        String id) {
+    public void unregisterApplication(
+            String id) {
 
-		configuredApplications.remove(
-			id
-		);
-	}
+        configuredApplications.remove(id);
+    }
 }
