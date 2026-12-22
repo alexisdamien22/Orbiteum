@@ -1111,24 +1111,27 @@ $projectRoot = dirname(__DIR__);
 $managerDirectory =
     $projectRoot . '/java-manager';
 
+$identityFile =
+    '/tmp/orbiteum-manager-a/agent-identity.properties';
+
+$apiUrl =
+    getenv('API_URL')
+    ?: 'http://127.0.0.1:8000';
+
 $command =
     'cd '
     . escapeshellarg($managerDirectory)
     . ' && '
+    . 'env '
     . 'HOST_ID=1 '
     . 'AGENT_NAME=manager-a '
-    . 'ENABLE_TEST_ENDPOINTS=true'
     . 'AGENT_IDENTITY_FILE='
-    . escapeshellarg(
-        '/tmp/orbiteum-manager-a/agent-identity.properties'
-    )
+    . escapeshellarg($identityFile)
     . ' AGENT_ENROLLMENT_TOKEN=test '
     . 'API_URL='
-    . escapeshellarg(
-        getenv('API_URL')
-        ?: 'http://127.0.0.1:8000'
-    )
+    . escapeshellarg($apiUrl)
     . ' MANAGER_PORT=9000 '
+    . 'ENABLE_TEST_ENDPOINTS=true '
     . 'nohup mvn -q exec:java '
     . '-Dexec.mainClass='
     . 'com.alexisdamien22.servermanager.Main '
@@ -1145,7 +1148,7 @@ assertTrue(
 );
 
 file_put_contents(
-    $pidFile,
+    '/tmp/manager-a.pid',
     (string) $newPid
 );
 
