@@ -266,7 +266,28 @@ CREATE TABLE metrics (
 );
 
 -- ============================================================
--- 9. INSTALLATION JOBS
+-- 9. AGENTS
+-- ============================================================
+
+CREATE TABLE agents (
+    id SERIAL PRIMARY KEY,
+
+    name VARCHAR(255) NOT NULL,
+
+    host_id BIGINT NOT NULL
+        REFERENCES hosts(id) ON DELETE RESTRICT,
+
+    version VARCHAR(50) NOT NULL,
+
+    token TEXT NOT NULL,
+
+    last_seen TIMESTAMP NOT NULL,
+
+    created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- ============================================================
+-- 10. INSTALLATION JOBS
 -- ============================================================
 
 CREATE TABLE installation_jobs (
@@ -287,9 +308,9 @@ CREATE TABLE installation_jobs (
         ),
 
     claimed_by_agent_id INTEGER
-        REFERENCES agents(id) ON DELETE SET NULL;
+        REFERENCES agents(id) ON DELETE SET NULL,
 
-    claimed_at TIMESTAMP;
+    claimed_at TIMESTAMP,
 
     status VARCHAR(30) NOT NULL DEFAULT 'pending'
         CHECK (
@@ -320,7 +341,7 @@ CREATE TABLE installation_jobs (
 );
 
 -- ============================================================
--- 10. DOWNLOAD CACHE
+-- 11. DOWNLOAD CACHE
 -- Reusable downloaded files
 -- ============================================================
 
@@ -354,7 +375,7 @@ CREATE TABLE download_cache (
 );
 
 -- ============================================================
--- 11. DOWNLOAD JOBS
+-- 12. DOWNLOAD JOBS
 -- ============================================================
 
 CREATE TABLE download_jobs (
@@ -405,7 +426,7 @@ CREATE TABLE download_jobs (
 );
 
 -- ============================================================
--- 12. INSTALLED PACKAGES
+-- 13. INSTALLED PACKAGES
 -- Mods, plugins, server software and other packages
 -- ============================================================
 
@@ -447,7 +468,7 @@ CREATE TABLE installed_packages (
 );
 
 -- ============================================================
--- 13. INSTALLATION HISTORY
+-- 14. INSTALLATION HISTORY
 -- ============================================================
 
 CREATE TABLE installation_history (
@@ -462,27 +483,6 @@ CREATE TABLE installation_history (
     action VARCHAR(50) NOT NULL,
 
     details JSONB NOT NULL DEFAULT '{}',
-
-    created_at TIMESTAMP NOT NULL DEFAULT NOW()
-);
-
--- ============================================================
--- 14. AGENTS
--- ============================================================
-
-CREATE TABLE agents (
-    id SERIAL PRIMARY KEY,
-
-    name VARCHAR(255) NOT NULL,
-
-    host_id BIGINT NOT NULL
-        REFERENCES hosts(id) ON DELETE RESTRICT,
-
-    version VARCHAR(50) NOT NULL,
-
-    token TEXT NOT NULL,
-
-    last_seen TIMESTAMP NOT NULL,
 
     created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
