@@ -1,0 +1,210 @@
+name: Multi Manager Integration
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "java-manager/**"
+      - "api/**"
+      - "tests/multi-manager-integration.php"
+      - ".github/workflows/multi-manager-integration.yml"
+
+jobs:
+  multi-manager:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+
+        env:
+          POSTGRES_DB: server_manager
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+
+        ports:
+          - 5432:5432
+
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: server_manager
+      DB_USER: postgres
+      DB_PASS: postgres
+
+      API_URL: http://127.0.0.1:8000
+
+      HOST_A_ID: 1
+      HOST_B_ID: 2
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            php-cli \
+            php-pgsql \
+            postgresql-client
+
+      - name: Initialize database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql \
+            -h localhost \
+            -U postgres \
+            -d server_manager \
+            -f database.sql
+
+      - name: Create fake remote host
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql \
+            -h localhost \
+            -U postgres \
+            -d server_manager <<'SQL'
+
+          INSERT INTO hosts
+          (
+              name,
+              type,
+              hostname,
+              ip_address,
+              operating_system,
+              architecture,
+              connection_type,
+              status
+          )
+          VALUES
+          (
+              'Fake Remote Host',
+              'remote',
+              'fake-remote-host',
+              '127.0.0.2',
+              'linux',
+              'amd64',
+              'agent',
+              'unknown'
+          );
+
+          SQL
+
+      - name: Verify hosts
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql \
+            -h localhost \
+            -U postgres \
+            -d server_manager \
+            -c "SELECT id, name, type, connection_type FROM hosts;"
+
+      - name: Build Java manager
+        run: |
+          mvn -B \
+            -f java-manager/pom.xml \
+            clean package \
+            -DskipTests
+
+      - name: Start PHP API
+        run: |
+          php -S 127.0.0.1:8000 \
+            -t . \
+            > /tmp/orbiteum-api.log 2>&1 &
+
+          echo $! > /tmp/orbiteum-api.pid
+
+          sleep 3
+
+      - name: Start both managers
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p /tmp/orbiteum-manager-a
+          mkdir -p /tmp/orbiteum-manager-b
+
+          JAR=$(find java-manager/target \
+            -maxdepth 1 \
+            -type f \
+            -name "*.jar" \
+            ! -name "*sources*" \
+            ! -name "*javadoc*" \
+            | head -n 1)
+
+          test -n "$JAR"
+
+          JAR=$(realpath "$JAR")
+
+          (
+            cd /tmp/orbiteum-manager-a
+
+            HOST_ID=1 \
+            API_URL="$API_URL" \
+            java -jar "$JAR" \
+              > manager.log 2>&1
+          ) &
+
+          echo $! > /tmp/orbiteum-manager-a.pid
+
+          (
+            cd /tmp/orbiteum-manager-b
+
+            HOST_ID=2 \
+            API_URL="$API_URL" \
+            java -jar "$JAR" \
+              > manager.log 2>&1
+          ) &
+
+          echo $! > /tmp/orbiteum-manager-b.pid
+
+      - name: Run multi-manager integration test
+        run: |
+          php tests/multi-manager-integration.php
+
+      - name: Show manager logs
+        if: always()
+        run: |
+          echo "========== MANAGER A =========="
+
+          cat /tmp/orbiteum-manager-a/manager.log \
+            2>/dev/null || true
+
+          echo "========== MANAGER B =========="
+
+          cat /tmp/orbiteum-manager-b/manager.log \
+            2>/dev/null || true
+
+          echo "========== PHP API =========="
+
+          cat /tmp/orbiteum-api.log \
+            2>/dev/null || true
+
+      - name: Stop managers
+        if: always()
+        run: |
+          for file in \
+            /tmp/orbiteum-manager-a.pid \
+            /tmp/orbiteum-manager-b.pid \
+            /tmp/orbiteum-api.pid
+          do
+            if [ -f "$file" ]; then
+              kill "$(cat "$file")" 2>/dev/null || true
+            fi
+          done
