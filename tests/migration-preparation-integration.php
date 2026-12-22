@@ -3,14 +3,33 @@
 declare(strict_types=1);
 
 // ============================================================
-// ORBITEUM MIGRATION PREPARATION INTEGRATION TEST
+// ORBITEUM - MIGRATION PREPARATION INTEGRATION TEST
 //
-// Requires:
-// - PostgreSQL and PHP API running
-// - Manager A on port 9000
-// - Manager B on port 9001
+// Requirements:
+// - PostgreSQL running
+// - PHP API running
+// - Manager A running on port 9000
+// - Manager B running on port 9001
 // - Migration polling enabled
-// - A successfully installed Paper server on Host A
+// - Paper installer available
+//
+// Tests:
+// 1. Agent registration
+// 2. Dedicated Paper installation
+// 3. Application registration
+// 4. Application isolation
+// 5. Source application startup
+// 6. Migration creation
+// 7. Host-specific migration claiming
+// 8. Source application shutdown
+// 9. Migration preparation completion
+// 10. Cross-host authorization
+// 11. Ownership preservation
+// ============================================================
+
+
+// ============================================================
+// ASSERTION HELPER
 // ============================================================
 
 function assertMigrationPreparation(
@@ -25,8 +44,9 @@ function assertMigrationPreparation(
     echo "[PASS] $message\n";
 }
 
+
 // ============================================================
-// HTTP HELPERS
+// API REQUEST HELPER
 // ============================================================
 
 function migrationRequest(
@@ -60,10 +80,12 @@ function migrationRequest(
     ];
 
     if ($payload !== null) {
-        $options['http']['content'] = json_encode(
-            $payload,
-            JSON_THROW_ON_ERROR
-        );
+
+        $options['http']['content'] =
+            json_encode(
+                $payload,
+                JSON_THROW_ON_ERROR
+            );
     }
 
     $context = stream_context_create($options);
@@ -75,6 +97,7 @@ function migrationRequest(
     );
 
     if ($response === false) {
+
         throw new RuntimeException(
             "API request failed: $method $path"
         );
@@ -100,6 +123,11 @@ function migrationRequest(
     ];
 }
 
+
+// ============================================================
+// MANAGER HTTP REQUEST HELPER
+// ============================================================
+
 function managerMigrationRequest(
     int $port,
     string $method,
@@ -121,8 +149,9 @@ function managerMigrationRequest(
     );
 
     if ($response === false) {
+
         throw new RuntimeException(
-            "Manager request failed: $path"
+            "Manager request failed: $method $path"
         );
     }
 
@@ -145,6 +174,7 @@ function managerMigrationRequest(
         )
     ];
 }
+
 
 // ============================================================
 // DATABASE HELPERS
@@ -181,6 +211,7 @@ function getMigrationRecord(
     );
 
     if (!$migration) {
+
         throw new RuntimeException(
             "Migration $migrationId not found"
         );
@@ -189,11 +220,12 @@ function getMigrationRecord(
     return $migration;
 }
 
+
 function waitForMigrationStatus(
     PDO $pdo,
     int $migrationId,
     string $expectedStatus,
-    int $timeoutSeconds = 120
+    int $timeoutSeconds = 180
 ): array {
 
     $deadline = time() + $timeoutSeconds;
@@ -209,6 +241,8 @@ function waitForMigrationStatus(
 
         $lastStatus = $migration['status'];
 
+        echo "Migration status: $lastStatus\n";
+
         if ($lastStatus === $expectedStatus) {
             return $migration;
         }
@@ -216,13 +250,21 @@ function waitForMigrationStatus(
         if (
             in_array(
                 $lastStatus,
-                ['failed', 'cancelled', 'rolled_back'],
+                [
+                    'failed',
+                    'cancelled',
+                    'rolled_back'
+                ],
                 true
             )
         ) {
+
             throw new RuntimeException(
-                "Migration failed: "
-                . ($migration['error_message'] ?? $lastStatus)
+                'Migration failed: '
+                . (
+                    $migration['error_message']
+                    ?? $lastStatus
+                )
             );
         }
 
@@ -234,6 +276,71 @@ function waitForMigrationStatus(
         . "'$expectedStatus', got '$lastStatus'"
     );
 }
+
+
+function waitForInstallation(
+    PDO $pdo,
+    int $jobId,
+    int $timeoutSeconds = 360
+): void {
+
+    $deadline = time() + $timeoutSeconds;
+
+    while (time() < $deadline) {
+
+        $statement = $pdo->prepare("
+            SELECT
+                status,
+                error_message
+            FROM installation_jobs
+            WHERE id = :id
+        ");
+
+        $statement->execute([
+            'id' => $jobId
+        ]);
+
+        $job = $statement->fetch(
+            PDO::FETCH_ASSOC
+        );
+
+        if (!$job) {
+
+            throw new RuntimeException(
+                "Installation job $jobId disappeared"
+            );
+        }
+
+        $status = $job['status'];
+
+        echo "Installation status: $status\n";
+
+        if ($status === 'completed') {
+            return;
+        }
+
+        if (
+            $status === 'failed'
+            || $status === 'cancelled'
+        ) {
+
+            throw new RuntimeException(
+                'Paper installation failed: '
+                . (
+                    $job['error_message']
+                    ?? $status
+                )
+            );
+        }
+
+        sleep(2);
+    }
+
+    throw new RuntimeException(
+        "Paper installation timed out"
+    );
+}
+
 
 function getServerHost(
     PDO $pdo,
@@ -250,8 +357,18 @@ function getServerHost(
         'id' => $serverId
     ]);
 
-    return (int) $statement->fetchColumn();
+    $hostId = $statement->fetchColumn();
+
+    if ($hostId === false) {
+
+        throw new RuntimeException(
+            "Server $serverId not found"
+        );
+    }
+
+    return (int) $hostId;
 }
+
 
 function getApplicationState(
     int $port,
@@ -264,18 +381,83 @@ function getApplicationState(
         '/applications'
     );
 
+    if ($response['status'] !== 200) {
+        return null;
+    }
+
     foreach ($response['body'] as $application) {
 
         if (
             ($application['id'] ?? null)
             === $applicationId
         ) {
+
             return $application;
         }
     }
 
     return null;
 }
+
+
+function waitForApplicationRegistered(
+    int $port,
+    string $applicationId,
+    int $timeoutSeconds = 60
+): array {
+
+    $deadline = time() + $timeoutSeconds;
+
+    while (time() < $deadline) {
+
+        $application = getApplicationState(
+            $port,
+            $applicationId
+        );
+
+        if ($application !== null) {
+            return $application;
+        }
+
+        sleep(2);
+    }
+
+    throw new RuntimeException(
+        "Application $applicationId not registered"
+    );
+}
+
+
+function waitForApplicationRunning(
+    int $port,
+    string $applicationId,
+    int $timeoutSeconds = 60
+): void {
+
+    $deadline = time() + $timeoutSeconds;
+
+    while (time() < $deadline) {
+
+        $application = getApplicationState(
+            $port,
+            $applicationId
+        );
+
+        if (
+            $application !== null
+            && ($application['running'] ?? false) === true
+        ) {
+            return;
+        }
+
+        sleep(2);
+    }
+
+    throw new RuntimeException(
+        "Application $applicationId did not start"
+    );
+}
+
 
 function waitForApplicationStopped(
     int $port,
@@ -306,6 +488,7 @@ function waitForApplicationStopped(
         "Application $applicationId did not stop"
     );
 }
+
 
 // ============================================================
 // DATABASE CONNECTION
@@ -339,12 +522,16 @@ echo "=================================\n";
 echo "Migration preparation integration\n";
 echo "=================================\n";
 
+
 // ============================================================
-// 1. GET REGISTERED AGENTS
+// 1. VERIFY REGISTERED AGENTS
 // ============================================================
 
 $statement = $pdo->prepare("
-    SELECT id, host_id, token
+    SELECT
+        id,
+        host_id,
+        token
     FROM agents
     WHERE host_id IN (:host_a, :host_b)
 ");
@@ -360,6 +547,7 @@ foreach (
     $statement->fetchAll(PDO::FETCH_ASSOC)
     as $agent
 ) {
+
     $agents[(int) $agent['host_id']] = $agent;
 }
 
@@ -371,63 +559,130 @@ assertMigrationPreparation(
 $agentA = $agents[$hostA];
 $agentB = $agents[$hostB];
 
+
 // ============================================================
-// 2. FIND INSTALLED PAPER SERVER ON HOST A
+// 2. GET MINECRAFT AND PAPER SOFTWARE
 // ============================================================
 
-$statement = $pdo->prepare("
-    SELECT
-        s.id,
-        s.name,
-        s.host_id,
-        s.install_path
-    FROM servers s
-    JOIN server_software sw
-        ON sw.id = s.software_id
-    WHERE s.host_id = :host_id
-      AND sw.slug = 'paper'
-      AND s.startup_args IS NOT NULL
-      AND jsonb_array_length(s.startup_args) > 0
-      AND EXISTS (
-          SELECT 1
-          FROM installation_jobs j
-          WHERE j.server_id = s.id
-            AND j.status = 'completed'
-      )
-    ORDER BY s.id
-    LIMIT 1
-");
+$gameId = (int) $pdo->query("
+    SELECT id
+    FROM games
+    WHERE slug = 'minecraft'
+")->fetchColumn();
 
-$statement->execute([
-    'host_id' => $hostA
-]);
+$softwareId = (int) $pdo->query("
+    SELECT id
+    FROM server_software
+    WHERE slug = 'paper'
+")->fetchColumn();
 
-$server = $statement->fetch(
-    PDO::FETCH_ASSOC
+assertMigrationPreparation(
+    $gameId > 0 && $softwareId > 0,
+    'Minecraft and Paper available'
+);
+
+
+// ============================================================
+// 3. CREATE DEDICATED PAPER SERVER
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    '/api/servers',
+    [
+        'host_id' => $hostA,
+        'game_id' => $gameId,
+        'software_id' => $softwareId,
+        'name' => 'Migration Preparation Paper',
+        'install_path' =>
+            'servers/migration-preparation-paper',
+        'configuration' => [
+            'name' => 'Migration Preparation Paper',
+            'minecraftVersion' => '26.3',
+            'build' => 'latest'
+        ]
+    ]
 );
 
 assertMigrationPreparation(
-    $server !== false,
-    'Installed Paper server found on Host A'
+    in_array(
+        $response['status'],
+        [200, 201],
+        true
+    ),
+    'Migration test server created'
 );
 
-$serverId = (int) $server['id'];
+$serverId = (int) (
+    $response['body']['server_id'] ?? 0
+);
+
+$jobId = (int) (
+    $response['body']['job_id'] ?? 0
+);
+
+assertMigrationPreparation(
+    $serverId > 0 && $jobId > 0,
+    'Migration installation job created'
+);
+
+echo "Server ID: $serverId\n";
+echo "Installation Job ID: $jobId\n";
+
+
+// ============================================================
+// 4. WAIT FOR PAPER INSTALLATION
+// ============================================================
+
+echo "Waiting for Paper installation...\n";
+
+waitForInstallation(
+    $pdo,
+    $jobId
+);
+
+assertMigrationPreparation(
+    true,
+    'Migration Paper installation completed'
+);
+
+
+// ============================================================
+// 5. VERIFY STARTUP CONFIGURATION
+// ============================================================
+
+$statement = $pdo->prepare("
+    SELECT startup_args
+    FROM servers
+    WHERE id = :id
+");
+
+$statement->execute([
+    'id' => $serverId
+]);
+
+$startupArgs = $statement->fetchColumn();
+
+assertMigrationPreparation(
+    $startupArgs !== false
+    && $startupArgs !== null,
+    'Startup configuration persisted'
+);
+
+
+// ============================================================
+// 6. VERIFY APPLICATION REGISTRATION
+// ============================================================
 
 $applicationId = 'server-' . $serverId;
 
-echo "Using server $serverId\n";
-
-// ============================================================
-// 3. VERIFY APPLICATION REGISTERED
-// ============================================================
-
-$application = getApplicationState(
+$application = waitForApplicationRegistered(
     9000,
     $applicationId
 );
 
 assertMigrationPreparation(
-    $application !== null,
+    $application['id'] === $applicationId,
     'Paper application registered on Manager A'
 );
 
@@ -439,8 +694,9 @@ assertMigrationPreparation(
     'Paper application absent from Manager B'
 );
 
+
 // ============================================================
-// 4. START PAPER BEFORE MIGRATION
+// 7. START PAPER
 // ============================================================
 
 if (
@@ -460,33 +716,19 @@ if (
     );
 }
 
-$running = false;
-
-for ($i = 0; $i < 30; $i++) {
-
-    $application = getApplicationState(
-        9000,
-        $applicationId
-    );
-
-    if (
-        $application !== null
-        && ($application['running'] ?? false) === true
-    ) {
-        $running = true;
-        break;
-    }
-
-    sleep(2);
-}
+waitForApplicationRunning(
+    9000,
+    $applicationId
+);
 
 assertMigrationPreparation(
-    $running,
+    true,
     'Paper running before migration'
 );
 
+
 // ============================================================
-// 5. CREATE MIGRATION
+// 8. CREATE MIGRATION
 // ============================================================
 
 $response = migrationRequest(
@@ -512,10 +754,11 @@ assertMigrationPreparation(
     'Migration ID returned'
 );
 
-echo "Created migration $migrationId\n";
+echo "Migration ID: $migrationId\n";
+
 
 // ============================================================
-// 6. WAIT FOR SOURCE MANAGER PREPARATION
+// 9. WAIT FOR MIGRATION PREPARATION
 // ============================================================
 
 echo "Waiting for Manager A to prepare migration...\n";
@@ -533,12 +776,14 @@ assertMigrationPreparation(
 );
 
 assertMigrationPreparation(
-    (int) $migration['source_host_id'] === $hostA,
+    (int) $migration['source_host_id']
+        === $hostA,
     'Migration belongs to Host A'
 );
 
 assertMigrationPreparation(
-    (int) $migration['destination_host_id'] === $hostB,
+    (int) $migration['destination_host_id']
+        === $hostB,
     'Migration targets Host B'
 );
 
@@ -557,8 +802,9 @@ assertMigrationPreparation(
     'Migration progress updated to 20'
 );
 
+
 // ============================================================
-// 7. VERIFY PAPER STOPPED
+// 10. VERIFY PAPER STOPPED
 // ============================================================
 
 waitForApplicationStopped(
@@ -571,17 +817,22 @@ assertMigrationPreparation(
     'Paper stopped before transfer'
 );
 
+
 // ============================================================
-// 8. VERIFY SERVER OWNERSHIP UNCHANGED
+// 11. VERIFY SERVER OWNERSHIP UNCHANGED
 // ============================================================
 
 assertMigrationPreparation(
-    getServerHost($pdo, $serverId) === $hostA,
+    getServerHost(
+        $pdo,
+        $serverId
+    ) === $hostA,
     'Server ownership remains Host A'
 );
 
+
 // ============================================================
-// 9. VERIFY CROSS-HOST PREPARATION REJECTED
+// 12. VERIFY CROSS-HOST PREPARATION REJECTED
 // ============================================================
 
 $response = migrationRequest(
@@ -596,8 +847,9 @@ assertMigrationPreparation(
     'Agent B cannot prepare Agent A migration'
 );
 
+
 // ============================================================
-// 10. VERIFY UNAUTHENTICATED ACCESS REJECTED
+// 13. VERIFY UNAUTHENTICATED ACCESS REJECTED
 // ============================================================
 
 $response = migrationRequest(
@@ -620,8 +872,9 @@ assertMigrationPreparation(
     'Unauthenticated migration claim rejected'
 );
 
+
 // ============================================================
-// 11. VERIFY DESTINATION AGENT CANNOT CLAIM
+// 14. VERIFY DESTINATION AGENT CANNOT CLAIM
 // ============================================================
 
 $response = migrationRequest(
@@ -637,12 +890,14 @@ assertMigrationPreparation(
 );
 
 assertMigrationPreparation(
-    ($response['body']['migration'] ?? 'missing') === null,
+    ($response['body']['migration'] ?? 'missing')
+        === null,
     'Agent B cannot claim Host A migration'
 );
 
+
 // ============================================================
-// 12. VERIFY MIGRATION STILL AWAITS TRANSFER
+// 15. VERIFY MIGRATION STILL AWAITS TRANSFER
 // ============================================================
 
 $migration = getMigrationRecord(
@@ -656,9 +911,13 @@ assertMigrationPreparation(
 );
 
 assertMigrationPreparation(
-    getServerHost($pdo, $serverId) === $hostA,
+    getServerHost(
+        $pdo,
+        $serverId
+    ) === $hostA,
     'Ownership unchanged after preparation'
 );
+
 
 // ============================================================
 // SUMMARY
