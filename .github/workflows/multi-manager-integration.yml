@@ -173,17 +173,15 @@ jobs:
 
       - name: Start Manager A
         run: |
-          mkdir -p /tmp/orbiteum-manager-a
+          cd java-manager
 
-          cd /tmp/orbiteum-manager-a
-
-          HOST_ID=2 \
+          HOST_ID=1 \
           AGENT_NAME=manager-a \
+          AGENT_IDENTITY_FILE=/tmp/orbiteum-manager-a/agent-identity.properties \
           AGENT_ENROLLMENT_TOKEN=test \
           API_URL="$API_URL" \
-          mvn -q \
-            -f "$GITHUB_WORKSPACE/java-manager/pom.xml" \
-            exec:java \
+          MANAGER_PORT=9000 \
+          mvn -q exec:java \
             -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
             > /tmp/manager-a.log 2>&1 &
 
@@ -211,18 +209,16 @@ jobs:
 
       - name: Start Manager B
         run: |
-          mkdir -p /tmp/orbiteum-manager-b
-
           cd java-manager
 
           HOST_ID=2 \
           AGENT_NAME=manager-b \
+          AGENT_IDENTITY_FILE=/tmp/orbiteum-manager-b/agent-identity.properties \
           AGENT_ENROLLMENT_TOKEN=test \
           API_URL="$API_URL" \
           MANAGER_PORT=9001 \
           mvn -q exec:java \
             -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
-            -Dexec.workingdir=/tmp/orbiteum-manager-b \
             > /tmp/manager-b.log 2>&1 &
 
           echo $! > /tmp/manager-b.pid

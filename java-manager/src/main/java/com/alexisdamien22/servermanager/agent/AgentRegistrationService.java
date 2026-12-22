@@ -40,13 +40,16 @@ public class AgentRegistrationService
         this.client =
             HttpClient.newHttpClient();
 
-        this.identityStore =
-            new AgentIdentityStore(
-                Path.of(
-                    "data",
-                    "agent-identity.properties"
-                )
-            );
+        String identityFile =
+			System.getenv().getOrDefault(
+				"AGENT_IDENTITY_FILE",
+				"data/agent-identity.properties"
+			);
+
+		this.identityStore =
+			new AgentIdentityStore(
+				Path.of(identityFile)
+			);
     }
 
     public AgentInfo loadOrRegister()
@@ -148,9 +151,13 @@ public class AgentRegistrationService
         if (response.statusCode() != 200) {
 
             throw new IOException(
-                "Registration failed: HTTP "
-                + response.statusCode()
-            );
+				"Registration failed for host "
+				+ hostId
+				+ ": HTTP "
+				+ response.statusCode()
+				+ " - "
+				+ response.body()
+			);
         }
 
         String body =
