@@ -175,16 +175,17 @@ jobs:
         run: |
           mkdir -p /tmp/orbiteum-manager-a
 
-          cd java-manager
+          cd /tmp/orbiteum-manager-b
 
-          HOST_ID=1 \
-          AGENT_NAME=manager-a \
+          HOST_ID=2 \
+          AGENT_NAME=manager-b \
           AGENT_ENROLLMENT_TOKEN=test \
           API_URL="$API_URL" \
-          mvn -q exec:java \
+          mvn -q \
+            -f "$GITHUB_WORKSPACE/java-manager/pom.xml" \
+            exec:java \
             -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
-            -Dexec.workingdir=/tmp/orbiteum-manager-a \
-            > /tmp/manager-a.log 2>&1 &
+            > /tmp/manager-b.log 2>&1 &
 
           echo $! > /tmp/manager-a.pid
 

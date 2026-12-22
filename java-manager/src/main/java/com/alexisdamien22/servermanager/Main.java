@@ -133,9 +133,16 @@ public class Main {
             );
         }
 
+        int port = Integer.parseInt(
+            System.getenv().getOrDefault(
+                "MANAGER_PORT",
+                "9000"
+            )
+        );
+
         HttpServer server =
             HttpServer.create(
-                new InetSocketAddress(9000),
+                new InetSocketAddress(port),
                 0
             );
 
