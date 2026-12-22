@@ -286,6 +286,11 @@ CREATE TABLE installation_jobs (
             installation_type IN ('automatic', 'manual')
         ),
 
+    claimed_by_agent_id INTEGER
+        REFERENCES agents(id) ON DELETE SET NULL;
+
+    claimed_at TIMESTAMP;
+
     status VARCHAR(30) NOT NULL DEFAULT 'pending'
         CHECK (
             status IN (
@@ -515,6 +520,9 @@ CREATE INDEX idx_installation_jobs_status
 
 CREATE INDEX idx_installation_jobs_host
     ON installation_jobs(host_id);
+
+CREATE INDEX idx_installation_jobs_claimed_by
+    ON installation_jobs(claimed_by_agent_id);
 
 CREATE INDEX idx_download_jobs_installation
     ON download_jobs(installation_id);

@@ -4,41 +4,92 @@ require_once __DIR__ . '/../db.php';
 
 class JobsController
 {
+    private static function authenticatedAgent(
+        PDO $database
+    ): ?array {
+
+        $authorization =
+            $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+
+        if (!str_starts_with($authorization, 'Bearer ')) {
+            http_response_code(401);
+
+            echo json_encode([
+                'error' => 'Missing agent token'
+            ]);
+
+            return null;
+        }
+
+        $token = substr($authorization, 7);
+
+        $statement = $database->prepare("
+            SELECT id, host_id
+            FROM agents
+            WHERE token = :token
+        ");
+
+        $statement->execute([
+            'token' => $token
+        ]);
+
+        $agent = $statement->fetch(PDO::FETCH_ASSOC);
+
+        if (!$agent) {
+            http_response_code(401);
+
+            echo json_encode([
+                'error' => 'Invalid agent token'
+            ]);
+
+            return null;
+        }
+
+        return $agent;
+    }
+
     public static function claim(
         array $params = []
     ): void {
 
         $database = get_db();
 
+        $agent = self::authenticatedAgent($database);
+
+        if ($agent === null) {
+            return;
+        }
+
         try {
 
             $database->beginTransaction();
 
-            $statement =
-                $database->query(
-                    "
-                    SELECT
-                        id,
-                        host_id,
-                        server_id,
-                        profile_id,
-                        installation_type,
-                        status,
-                        progress,
-                        configuration,
-                        created_at
-                    FROM installation_jobs
-                    WHERE status = 'pending'
-                    ORDER BY id
-                    LIMIT 1
-                    FOR UPDATE
-                    "
-                );
+            $statement = $database->prepare("
+                SELECT
+                    id,
+                    host_id,
+                    server_id,
+                    profile_id,
+                    installation_type,
+                    status,
+                    progress,
+                    configuration,
+                    created_at
+                FROM installation_jobs
+                WHERE status = 'pending'
+                AND host_id = :host_id
+                ORDER BY id
+                LIMIT 1
+                FOR UPDATE SKIP LOCKED
+            ");
 
-            $job =
-                $statement->fetch(
-                    PDO::FETCH_ASSOC
-                );
+            $statement->execute([
+                'host_id' => $agent['host_id']
+            ]);
+
+            $job = $statement->fetch(
+                PDO::FETCH_ASSOC
+            );
 
             if ($job === false) {
 
@@ -51,18 +102,18 @@ class JobsController
                 return;
             }
 
-            $update =
-                $database->prepare(
-                    "
-                    UPDATE installation_jobs
-                    SET
-                        status = 'queued',
-                        started_at = NOW()
-                    WHERE id = :id
-                    "
-                );
+            $update = $database->prepare("
+                UPDATE installation_jobs
+                SET
+                    status = 'queued',
+                    started_at = NOW(),
+                    claimed_at = NOW(),
+                    claimed_by_agent_id = :agent_id
+                WHERE id = :id
+            ");
 
             $update->execute([
+                'agent_id' => $agent['id'],
                 'id' => $job['id']
             ]);
 
@@ -70,11 +121,10 @@ class JobsController
 
             $job['status'] = 'queued';
 
-            $job['configuration'] =
-                json_decode(
-                    $job['configuration'],
-                    true
-                );
+            $job['configuration'] = json_decode(
+                $job['configuration'],
+                true
+            );
 
             echo json_encode([
                 'job' => $job
@@ -82,20 +132,14 @@ class JobsController
 
         } catch (Throwable $exception) {
 
-            if (
-                $database->inTransaction()
-            ) {
-
+            if ($database->inTransaction()) {
                 $database->rollBack();
             }
 
             http_response_code(500);
 
             echo json_encode([
-                'error' =>
-                    'Failed to claim job',
-                'message' =>
-                    $exception->getMessage()
+                'error' => 'Failed to claim job'
             ]);
         }
     }
@@ -106,21 +150,39 @@ class JobsController
 
         $database = get_db();
 
-        $statement =
-            $database->prepare(
-                '
-                UPDATE installation_jobs
-                SET
-                    status = :status,
-                    started_at = NOW()
-                WHERE id = :id
-                '
-            );
+        $agent = self::authenticatedAgent($database);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $statement = $database->prepare("
+            UPDATE installation_jobs
+            SET
+                status = 'installing',
+                started_at = NOW()
+            WHERE id = :id
+            AND host_id = :host_id
+            AND claimed_by_agent_id = :agent_id
+            AND status = 'queued'
+            RETURNING id
+        ");
 
         $statement->execute([
-            'status' => 'installing',
-            'id' => $params['id']
+            'id' => $params['id'],
+            'host_id' => $agent['host_id'],
+            'agent_id' => $agent['id']
         ]);
+
+        if (!$statement->fetchColumn()) {
+            http_response_code(403);
+
+            echo json_encode([
+                'error' => 'Job not owned by this agent'
+            ]);
+
+            return;
+        }
 
         echo json_encode([
             'success' => true
@@ -133,22 +195,40 @@ class JobsController
 
         $database = get_db();
 
-        $statement =
-            $database->prepare(
-                '
-                UPDATE installation_jobs
-                SET
-                    status = :status,
-                    progress = 100,
-                    completed_at = NOW()
-                WHERE id = :id
-                '
-            );
+        $agent = self::authenticatedAgent($database);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $statement = $database->prepare("
+            UPDATE installation_jobs
+            SET
+                status = 'completed',
+                progress = 100,
+                completed_at = NOW()
+            WHERE id = :id
+            AND host_id = :host_id
+            AND claimed_by_agent_id = :agent_id
+            AND status = 'installing'
+            RETURNING id
+        ");
 
         $statement->execute([
-            'status' => 'completed',
-            'id' => $params['id']
+            'id' => $params['id'],
+            'host_id' => $agent['host_id'],
+            'agent_id' => $agent['id']
         ]);
+
+        if (!$statement->fetchColumn()) {
+            http_response_code(403);
+
+            echo json_encode([
+                'error' => 'Job not owned by this agent'
+            ]);
+
+            return;
+        }
 
         echo json_encode([
             'success' => true
@@ -159,35 +239,50 @@ class JobsController
         array $params = []
     ): void {
 
-        $body =
-            json_decode(
-                file_get_contents(
-                    'php://input'
-                ),
-                true
-            );
-
         $database = get_db();
 
-        $statement =
-            $database->prepare(
-                '
-                UPDATE installation_jobs
-                SET
-                    status = :status,
-                    error_message = :error,
-                    completed_at = NOW()
-                WHERE id = :id
-                '
-            );
+        $agent = self::authenticatedAgent($database);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $body = json_decode(
+            file_get_contents('php://input'),
+            true
+        );
+
+        $error = $body['error'] ?? 'Unknown error';
+
+        $statement = $database->prepare("
+            UPDATE installation_jobs
+            SET
+                status = 'failed',
+                error_message = :error,
+                completed_at = NOW()
+            WHERE id = :id
+            AND host_id = :host_id
+            AND claimed_by_agent_id = :agent_id
+            AND status IN ('queued', 'installing', 'downloading')
+            RETURNING id
+        ");
 
         $statement->execute([
-            'status' => 'failed',
-            'error' =>
-                $body['error']
-                ?? 'Unknown error',
-            'id' => $params['id']
+            'id' => $params['id'],
+            'host_id' => $agent['host_id'],
+            'agent_id' => $agent['id'],
+            'error' => $error
         ]);
+
+        if (!$statement->fetchColumn()) {
+            http_response_code(403);
+
+            echo json_encode([
+                'error' => 'Job not owned by this agent'
+            ]);
+
+            return;
+        }
 
         echo json_encode([
             'success' => true

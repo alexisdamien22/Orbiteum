@@ -283,6 +283,10 @@ public class AgentJobService {
                     "Authorization",
                     "Bearer " + agentInfo.getToken()
                 )
+                .header(
+                    "Content-Type",
+                    "application/json"
+                )
 				.POST(
 					HttpRequest
 						.BodyPublishers
