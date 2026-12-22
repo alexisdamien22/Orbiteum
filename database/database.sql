@@ -488,7 +488,55 @@ CREATE TABLE installation_history (
 );
 
 -- ============================================================
--- 15. INDEXES
+-- 15. SERVER MIGRATIONS
+-- Tracks server migrations between hosts
+-- ============================================================
+
+CREATE TABLE server_migrations (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    server_id BIGINT NOT NULL
+        REFERENCES servers(id) ON DELETE RESTRICT,
+
+    source_host_id BIGINT NOT NULL
+        REFERENCES hosts(id) ON DELETE RESTRICT,
+
+    destination_host_id BIGINT NOT NULL
+        REFERENCES hosts(id) ON DELETE RESTRICT,
+
+    status VARCHAR(30) NOT NULL DEFAULT 'pending'
+        CHECK (
+            status IN (
+                'pending',
+                'stopping',
+                'transferring',
+                'verifying',
+                'switching',
+                'completed',
+                'failed',
+                'rolled_back',
+                'cancelled'
+            )
+        ),
+
+    progress INTEGER NOT NULL DEFAULT 0
+        CHECK (progress BETWEEN 0 AND 100),
+
+    error_message TEXT,
+
+    started_at TIMESTAMP,
+
+    completed_at TIMESTAMP,
+
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+
+    CHECK (source_host_id <> destination_host_id)
+);
+
+-- ============================================================
+-- 16. INDEXES
 -- ============================================================
 
 CREATE INDEX idx_servers_host_id
@@ -545,8 +593,20 @@ CREATE UNIQUE INDEX idx_agents_host_id_unique
 CREATE INDEX idx_agents_last_seen
     ON agents(last_seen);
 
+CREATE INDEX idx_server_migrations_server
+    ON server_migrations(server_id);
+
+CREATE INDEX idx_server_migrations_source
+    ON server_migrations(source_host_id);
+
+CREATE INDEX idx_server_migrations_destination
+    ON server_migrations(destination_host_id);
+
+CREATE INDEX idx_server_migrations_status
+    ON server_migrations(status);
+
 -- ============================================================
--- 16. DEFAULT UPDATED_AT TRIGGER
+-- 17. DEFAULT UPDATED_AT TRIGGER
 -- ============================================================
 
 CREATE OR REPLACE FUNCTION update_updated_at()
@@ -578,7 +638,7 @@ BEFORE UPDATE ON download_jobs
 FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
 -- ============================================================
--- 17. INITIAL HOST DATA
+-- 18. INITIAL HOST DATA
 -- ============================================================
 
 INSERT INTO hosts
@@ -605,7 +665,7 @@ VALUES
 );
 
 -- ============================================================
--- 17. INITIAL GAME DATA
+-- 19. INITIAL GAME DATA
 -- ============================================================
 
 INSERT INTO games (name, slug, description, category)
@@ -618,7 +678,7 @@ VALUES
     );
 
 -- ============================================================
--- 18. INITIAL SERVER SOFTWARE DATA
+-- 20. INITIAL SERVER SOFTWARE DATA
 -- ============================================================
 
 INSERT INTO server_software

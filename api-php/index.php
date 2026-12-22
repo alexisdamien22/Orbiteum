@@ -34,6 +34,7 @@ require_once __DIR__ . '/Controllers/ProfilesController.php';
 require_once __DIR__ . '/Controllers/ServerSoftwareController.php';
 require_once __DIR__ . '/Controllers/SoftwareOptionsController.php';
 require_once __DIR__ . '/Controllers/FrontendConfigController.php';
+require_once __DIR__ . '/Controllers/MigrationController.php';
 
 $router = new Router();
 
@@ -106,5 +107,10 @@ $router->get('/api/servers/:id/metrics', [ServersController::class, 'getMetrics'
 
 // FRONTEND CONFIG
 $router->get('/api/frontend-config', [FrontendConfigController::class, 'get']);
+
+// MIGRATION ROUTES
+$router->post('/api/migrations',[MigrationController::class, 'create']);
+$router->get('/api/migrations',[MigrationController::class, 'list']);
+$router->get('/api/migrations/:id',[MigrationController::class, 'get']);
 
 $router->dispatch();

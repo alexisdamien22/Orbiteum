@@ -310,6 +310,10 @@ jobs:
         run: |
           php tests/multi-manager-integration.php
 
+      - name: Run Migration API Integration
+        run: |
+          php tests/migration-integration.php
+
       - name: Manager Logs
         if: always()
         run: |
