@@ -172,8 +172,15 @@ jobs:
           mvn test
 
       - name: Start Manager A
+        shell: bash
         run: |
-          cd java-manager
+          set -e
+
+          mkdir -p /tmp/orbiteum-manager-a
+
+          cd "$GITHUB_WORKSPACE/java-manager"
+
+          echo "Starting Manager A..."
 
           HOST_ID=1 \
           AGENT_NAME=manager-a \
@@ -181,30 +188,52 @@ jobs:
           AGENT_ENROLLMENT_TOKEN=test \
           API_URL="$API_URL" \
           MANAGER_PORT=9000 \
-          mvn -q exec:java \
+          nohup mvn -q exec:java \
             -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
-            > /tmp/manager-a.log 2>&1 &
+            > /tmp/manager-a.log 2>&1 < /dev/null &
 
           echo $! > /tmp/manager-a.pid
 
+          sleep 5
+
+          echo "Manager A PID: $(cat /tmp/manager-a.pid)"
+
+          ps -p "$(cat /tmp/manager-a.pid)" -f || true
+
+          echo "========== MANAGER A LOG =========="
+          cat /tmp/manager-a.log || true
+
       - name: Wait For Manager A
+        shell: bash
         run: |
           for i in {1..30}; do
 
             if curl -fsS \
               http://127.0.0.1:9000/health \
-              > /dev/null
-
+              > /dev/null 2>&1
             then
               echo "Manager A ready"
               exit 0
             fi
 
-            sleep 1
+            if ! kill -0 "$(cat /tmp/manager-a.pid)" 2>/dev/null
+            then
+              echo "Manager A process exited unexpectedly"
+              break
+            fi
 
+            sleep 1
           done
 
-          cat /tmp/manager-a.log
+          echo "========== MANAGER A LOG =========="
+          cat /tmp/manager-a.log || true
+
+          echo "========== JAVA PROCESSES =========="
+          ps aux | grep '[j]ava' || true
+
+          echo "========== LISTENING PORTS =========="
+          ss -ltnp || true
+
           exit 1
 
       - name: Start Manager B
