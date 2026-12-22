@@ -128,4 +128,97 @@ class AgentApplicationsController
             'updated' => true
         ]);
     }
+
+    public static function listRestorable(
+        array $params = []
+    ): void {
+
+        $authorization =
+            $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+
+        if (!str_starts_with(
+            $authorization,
+            'Bearer '
+        )) {
+            http_response_code(401);
+
+            echo json_encode([
+                'error' => 'Missing agent token'
+            ]);
+
+            return;
+        }
+
+        $token = substr(
+            $authorization,
+            7
+        );
+
+        $db = get_db();
+
+        $agentStmt = $db->prepare("
+            SELECT id, host_id
+            FROM agents
+            WHERE token = :token
+        ");
+
+        $agentStmt->execute([
+            'token' => $token
+        ]);
+
+        $agent = $agentStmt->fetch(
+            PDO::FETCH_ASSOC
+        );
+
+        if (!$agent) {
+            http_response_code(401);
+
+            echo json_encode([
+                'error' => 'Invalid agent token'
+            ]);
+
+            return;
+        }
+
+        $statement = $db->prepare("
+            SELECT
+                id,
+                name,
+                server_type,
+                install_path,
+                startup_args,
+                autostart
+            FROM servers
+            WHERE host_id = :host_id
+            AND startup_args IS NOT NULL
+            AND jsonb_array_length(startup_args) > 0
+            ORDER BY id
+        ");
+
+        $statement->execute([
+            'host_id' => $agent['host_id']
+        ]);
+
+        $servers = $statement->fetchAll(
+            PDO::FETCH_ASSOC
+        );
+
+        foreach ($servers as &$server) {
+
+            $server['startup_args'] = json_decode(
+                $server['startup_args'],
+                true
+            );
+
+            $server['autostart'] =
+                $server['autostart'] === true
+                || $server['autostart'] === 't';
+        }
+
+        unset($server);
+
+        echo json_encode([
+            'servers' => $servers
+        ]);
+    }
 }

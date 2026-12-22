@@ -16,6 +16,7 @@ import com.alexisdamien22.servermanager.http.StopApplicationHandler;
 import com.alexisdamien22.servermanager.http.ApplicationLogsHandler;
 import com.alexisdamien22.servermanager.http.RestartApplicationHandler;
 import com.alexisdamien22.servermanager.agent.AgentHeartbeatService;
+import com.alexisdamien22.servermanager.application.ApplicationRestorationService;
 import com.sun.net.httpserver.HttpServer;
 
 import java.net.InetSocketAddress;
@@ -64,6 +65,19 @@ public class Main {
             AgentInfo agentInfo =
                     registrationService
                         .loadOrRegister();
+            
+            ApplicationRestorationService restorationService =
+                new ApplicationRestorationService(
+                    apiUrl,
+                    agentInfo,
+                    applicationManager
+                );
+
+            int restored = restorationService.restore();
+
+            System.out.println(
+                "Restored " + restored + " applications"
+            );
 
             System.out.println(
                 "Registered agent "
