@@ -1243,6 +1243,17 @@ $response = migrationRequest(
     $agentA['token']
 );
 
+echo "Source claim HTTP status: "
+    . $response['status']
+    . "\n";
+
+echo "Source claim response: "
+    . json_encode(
+        $response['body'],
+        JSON_PRETTY_PRINT
+    )
+    . "\n";
+
 assertMigrationPreparation(
     $response['status'] === 200,
     'Source agent transfer claim endpoint accessible'
