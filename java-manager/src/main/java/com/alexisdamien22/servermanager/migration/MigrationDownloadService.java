@@ -28,6 +28,8 @@ public class MigrationDownloadService {
     private final AgentInfo agentInfo;
     private final HttpClient client;
     private final Path downloadRoot;
+    private final MigrationExtractionService extractionService;
+
 
     public MigrationDownloadService(
             String apiUrl,
@@ -40,6 +42,18 @@ public class MigrationDownloadService {
 
         this.downloadRoot =
             downloadRoot.toAbsolutePath().normalize();
+
+        Path stagingRoot = Path.of(
+            System.getenv().getOrDefault(
+                "MIGRATION_STAGING_ROOT",
+                "data/migration-staging"
+            )
+        );
+        
+        this.extractionService =
+            new MigrationExtractionService(
+                stagingRoot
+            );
     }
 
     public boolean processNext()
@@ -275,6 +289,54 @@ public class MigrationDownloadService {
                     + downloadedResponse.statusCode()
                 );
             }
+
+            Path stagingDirectory =
+                extractionService.extract(
+                    migrationId,
+                    finalFile
+                );
+
+            System.out.println(
+                "Migration archive extracted to "
+                + stagingDirectory
+            );
+
+            HttpRequest extractedRequest = HttpRequest.newBuilder()
+                .uri(URI.create(
+                    apiUrl
+                    + "/api/agents/migrations/"
+                    + migrationId
+                    + "/extracted"
+                ))
+                .timeout(Duration.ofSeconds(30))
+                .header(
+                    "Authorization",
+                    "Bearer " + agentInfo.getToken()
+                )
+                .POST(
+                    HttpRequest.BodyPublishers.noBody()
+                )
+                .build();
+
+            HttpResponse<String> extractedResponse =
+                client.send(
+                    extractedRequest,
+                    HttpResponse.BodyHandlers.ofString()
+                );
+
+            if (extractedResponse.statusCode() != 200) {
+
+                throw new IOException(
+                    "Failed confirming migration extraction: HTTP "
+                    + extractedResponse.statusCode()
+                );
+            }
+
+            System.out.println(
+                "Migration #"
+                + migrationId
+                + " extracted and verified"
+            );
 
             System.out.println(
                 "Migration #"

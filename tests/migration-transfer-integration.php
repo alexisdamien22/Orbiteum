@@ -286,8 +286,8 @@ function waitForTransfer(
             . "%\n";
 
         if (
-            $lastStatus === 'transferring'
-            && $lastProgress === 60
+            $lastStatus === 'verifying'
+            && $lastProgress === 80
         ) {
             return $migration;
         }
@@ -317,7 +317,7 @@ function waitForTransfer(
     }
 
     throw new RuntimeException(
-        "Migration $migrationId did not reach 60%. "
+        "Migration $migrationId did not reach 80%. "
         . "Last status: $lastStatus, "
         . "progress: $lastProgress%"
     );
@@ -542,8 +542,13 @@ $migration = waitForTransfer(
 );
 
 assertTransfer(
-    (int) $migration['progress'] === 60,
-    'Migration progress reached 60%'
+    $migration['status'] === 'verifying',
+    'Migration entered verification stage'
+);
+
+assertTransfer(
+    (int) $migration['progress'] === 80,
+    'Migration progress reached 80%'
 );
 
 
@@ -628,7 +633,49 @@ assertTransfer(
 
 
 // ============================================================
-// 11. VERIFY SERVER OWNERSHIP UNCHANGED
+// 11. VERIFY DESTINATION EXTRACTION
+// ============================================================
+
+echo "\n";
+echo "Verifying extracted migration files...\n";
+
+$stagingRoot =
+    getenv('MIGRATION_STAGING_ROOT')
+    ?: '/tmp/orbiteum-manager-b/migration-staging';
+
+$stagingDirectory = rtrim(
+    $stagingRoot,
+    '/\\'
+) . '/migration-' . $migrationId;
+
+assertTransfer(
+    is_dir($stagingDirectory),
+    'Migration staging directory exists'
+);
+
+assertTransfer(
+    is_file($stagingDirectory . '/paper.jar'),
+    'Paper JAR extracted'
+);
+
+assertTransfer(
+    is_file($stagingDirectory . '/eula.txt'),
+    'EULA extracted'
+);
+
+assertTransfer(
+    is_file($stagingDirectory . '/server.properties'),
+    'Server properties extracted'
+);
+
+assertTransfer(
+    $migration['status'] === 'verifying',
+    'Migration remains in verification stage'
+);
+
+
+// ============================================================
+// 12. VERIFY SERVER OWNERSHIP UNCHANGED
 // ============================================================
 
 $statement = $pdo->prepare("

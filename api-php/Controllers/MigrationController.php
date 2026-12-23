@@ -960,4 +960,67 @@ class MigrationController
             'progress' => 60
         ]);
     }
+
+    public static function extracted(
+        array $params
+    ): void {
+
+        $db = get_db();
+
+        $agent = self::authenticatedAgent($db);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $migrationId = (int) ($params['id'] ?? 0);
+
+        if ($migrationId <= 0) {
+
+            http_response_code(400);
+
+            echo json_encode([
+                'error' => 'Invalid migration ID'
+            ]);
+
+            return;
+        }
+
+        $statement = $db->prepare("
+            UPDATE server_migrations
+            SET
+                status = 'verifying',
+                progress = 80
+            WHERE id = :id
+            AND destination_host_id = :host_id
+            AND destination_agent_id = :agent_id
+            AND status = 'transferring'
+            AND progress = 60
+            RETURNING id
+        ");
+
+        $statement->execute([
+            'id' => $migrationId,
+            'host_id' => $agent['host_id'],
+            'agent_id' => $agent['id']
+        ]);
+
+        if (!$statement->fetchColumn()) {
+
+            http_response_code(403);
+
+            echo json_encode([
+                'error' =>
+                    'Migration not owned or extraction not ready'
+            ]);
+
+            return;
+        }
+
+        echo json_encode([
+            'success' => true,
+            'status' => 'verifying',
+            'progress' => 80
+        ]);
+    }
 }

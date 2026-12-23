@@ -373,6 +373,7 @@ jobs:
           API_URL="$API_URL" \
           MANAGER_PORT=9001 \
           MIGRATION_DOWNLOAD_ROOT=/tmp/orbiteum-manager-b/migration-downloads \
+          MIGRATION_STAGING_ROOT=/tmp/orbiteum-manager-b/migration-staging \
           ENABLE_MIGRATION_DOWNLOAD_POLLING=true \
           nohup mvn -q exec:java \
             -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
@@ -398,6 +399,7 @@ jobs:
       - name: Run Migration Transfer Integration
         env:
           MIGRATION_DOWNLOAD_ROOT: /tmp/orbiteum-manager-b/migration-downloads
+          MIGRATION_STAGING_ROOT: /tmp/orbiteum-manager-b/migration-staging
         run: |
           php tests/migration-transfer-integration.php
 
