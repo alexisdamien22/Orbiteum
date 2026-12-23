@@ -250,6 +250,9 @@ function getMigrationRecord(
             progress,
             archive_size,
             archive_sha256,
+            transfer_token_hash,
+            transfer_token_expires_at,
+            transfer_token_used_at,
             error_message,
             started_at,
             completed_at
