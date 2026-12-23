@@ -632,8 +632,8 @@ class MigrationController
                     m.source_host_id,
                     m.destination_host_id,
                     m.archive_size,
-                    m.archive_sha256,,
-                    s.install_path
+                    m.archive_sha256,
+                    s.install_path,
                     h.agent_url AS source_agent_url
                 FROM server_migrations m
                 JOIN hosts h
