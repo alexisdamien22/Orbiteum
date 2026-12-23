@@ -1500,6 +1500,349 @@ echo "Progress           : {$migration['progress']}%\n";
 
 echo "=================================\n";
 
+// ============================================================
+// 18. TRANSFER TOKEN AUTHORIZATION
+// ============================================================
+
+echo "\n";
+echo "=================================\n";
+echo "Testing migration transfer tokens\n";
+echo "=================================\n";
+
+// ============================================================
+// 18.1 VERIFY TRANSFER RESERVED
+// ============================================================
+
+$migration = getMigrationRecord(
+    $pdo,
+    $migrationId
+);
+
+assertMigrationPreparation(
+    $migration['status'] === 'transferring',
+    'Migration remains in transferring state'
+);
+
+assertMigrationPreparation(
+    (int) $migration['progress'] === 50,
+    'Transfer reserved at 50%'
+);
+
+assertMigrationPreparation(
+    (int) $migration['destination_agent_id']
+        === (int) $agentB['id'],
+    'Transfer belongs to Agent B'
+);
+
+// ============================================================
+// 18.2 VERIFY SOURCE CANNOT ISSUE TOKEN
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    "/api/agents/migrations/$migrationId/transfer-token",
+    null,
+    $agentA['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 403,
+    'Source agent cannot issue destination token'
+);
+
+// ============================================================
+// 18.3 DESTINATION REQUESTS TOKEN
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    "/api/agents/migrations/$migrationId/transfer-token",
+    null,
+    $agentB['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 200,
+    'Destination transfer token issued'
+);
+
+$transferToken =
+    $response['body']['transfer_token'] ?? '';
+
+assertMigrationPreparation(
+    is_string($transferToken)
+    && preg_match('/^[a-f0-9]{64}$/', $transferToken) === 1,
+    'Transfer token has valid format'
+);
+
+assertMigrationPreparation(
+    (int) ($response['body']['expires_in'] ?? 0) === 300,
+    'Transfer token expires in five minutes'
+);
+
+// ============================================================
+// 18.4 VERIFY TOKEN HASH PERSISTENCE
+// ============================================================
+
+$migration = getMigrationRecord(
+    $pdo,
+    $migrationId
+);
+
+assertMigrationPreparation(
+    hash_equals(
+        hash('sha256', $transferToken),
+        (string) $migration['transfer_token_hash']
+    ),
+    'Transfer token hash stored correctly'
+);
+
+assertMigrationPreparation(
+    $migration['transfer_token_hash'] !== $transferToken,
+    'Raw transfer token not stored'
+);
+
+assertMigrationPreparation(
+    !empty($migration['transfer_token_expires_at']),
+    'Token expiration timestamp recorded'
+);
+
+assertMigrationPreparation(
+    $migration['transfer_token_used_at'] === null,
+    'Token initially unused'
+);
+
+// ============================================================
+// 18.5 DESTINATION CANNOT VALIDATE TOKEN
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    "/api/agents/migrations/$migrationId/validate-transfer-token",
+    [
+        'transfer_token' => $transferToken
+    ],
+    $agentB['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 403,
+    'Destination cannot validate source token'
+);
+
+// ============================================================
+// 18.6 INVALID TOKEN REJECTED
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    "/api/agents/migrations/$migrationId/validate-transfer-token",
+    [
+        'transfer_token' => str_repeat('a', 64)
+    ],
+    $agentA['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 403,
+    'Invalid transfer token rejected'
+);
+
+// ============================================================
+// 18.7 MALFORMED TOKEN REJECTED
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    "/api/agents/migrations/$migrationId/validate-transfer-token",
+    [
+        'transfer_token' => 'invalid-token'
+    ],
+    $agentA['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 400,
+    'Malformed transfer token rejected'
+);
+
+// ============================================================
+// 18.8 VALID TOKEN ACCEPTED
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    "/api/agents/migrations/$migrationId/validate-transfer-token",
+    [
+        'transfer_token' => $transferToken
+    ],
+    $agentA['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 200,
+    'Valid transfer token accepted'
+);
+
+assertMigrationPreparation(
+    ($response['body']['valid'] ?? false) === true,
+    'Transfer token validation confirmed'
+);
+
+// ============================================================
+// 18.9 VERIFY TOKEN CONSUMED
+// ============================================================
+
+$migration = getMigrationRecord(
+    $pdo,
+    $migrationId
+);
+
+assertMigrationPreparation(
+    !empty($migration['transfer_token_used_at']),
+    'Transfer token marked as used'
+);
+
+// ============================================================
+// 18.10 REUSED TOKEN REJECTED
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    "/api/agents/migrations/$migrationId/validate-transfer-token",
+    [
+        'transfer_token' => $transferToken
+    ],
+    $agentA['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 403,
+    'Reused transfer token rejected'
+);
+
+// ============================================================
+// 18.11 EXPIRED TOKEN REJECTED
+// ============================================================
+
+// Request a fresh token.
+
+$response = migrationRequest(
+    'POST',
+    "/api/agents/migrations/$migrationId/transfer-token",
+    null,
+    $agentB['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 200,
+    'Replacement transfer token issued'
+);
+
+$expiredToken =
+    $response['body']['transfer_token'] ?? '';
+
+assertMigrationPreparation(
+    is_string($expiredToken)
+    && $expiredToken !== '',
+    'Replacement token received'
+);
+
+// Simulate expiration directly in the test database.
+
+$statement = $pdo->prepare("
+    UPDATE server_migrations
+    SET transfer_token_expires_at =
+        NOW() - INTERVAL '1 minute'
+    WHERE id = :id
+");
+
+$statement->execute([
+    'id' => $migrationId
+]);
+
+$response = migrationRequest(
+    'POST',
+    "/api/agents/migrations/$migrationId/validate-transfer-token",
+    [
+        'transfer_token' => $expiredToken
+    ],
+    $agentA['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 403,
+    'Expired transfer token rejected'
+);
+
+// ============================================================
+// 18.12 UNAUTHENTICATED REQUESTS REJECTED
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    "/api/agents/migrations/$migrationId/transfer-token"
+);
+
+assertMigrationPreparation(
+    $response['status'] === 401,
+    'Unauthenticated token issuance rejected'
+);
+
+$response = migrationRequest(
+    'POST',
+    "/api/agents/migrations/$migrationId/validate-transfer-token",
+    [
+        'transfer_token' => $transferToken
+    ]
+);
+
+assertMigrationPreparation(
+    $response['status'] === 401,
+    'Unauthenticated token validation rejected'
+);
+
+// ============================================================
+// 18.13 VERIFY MIGRATION STATE UNCHANGED
+// ============================================================
+
+$migration = getMigrationRecord(
+    $pdo,
+    $migrationId
+);
+
+assertMigrationPreparation(
+    $migration['status'] === 'transferring',
+    'Migration status unchanged'
+);
+
+assertMigrationPreparation(
+    (int) $migration['progress'] === 50,
+    'Migration progress remains 50%'
+);
+
+assertMigrationPreparation(
+    (int) $migration['claimed_by_agent_id']
+        === (int) $agentA['id'],
+    'Source agent ownership preserved'
+);
+
+assertMigrationPreparation(
+    (int) $migration['destination_agent_id']
+        === (int) $agentB['id'],
+    'Destination agent ownership preserved'
+);
+
+assertMigrationPreparation(
+    getServerHost($pdo, $serverId) === $hostA,
+    'Server ownership unchanged'
+);
+
+echo "\n";
+echo "=================================\n";
+echo "Transfer token authorization succeeded\n";
+echo "=================================\n";
+
 
 // ============================================================
 // SUMMARY

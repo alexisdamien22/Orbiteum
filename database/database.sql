@@ -514,6 +514,12 @@ CREATE TABLE server_migrations (
 
     claimed_at TIMESTAMP,
 
+    transfer_token_hash VARCHAR(64),
+
+    transfer_token_expires_at TIMESTAMP,
+
+    transfer_token_used_at TIMESTAMP,
+
     status VARCHAR(30) NOT NULL DEFAULT 'pending'
         CHECK (
             status IN (

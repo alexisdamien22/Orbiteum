@@ -724,4 +724,144 @@ class MigrationController
             ]);
         }
     }
+
+    public static function issueTransferToken(
+        array $params
+    ): void {
+
+        $db = get_db();
+
+        $agent = self::authenticatedAgent($db);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $migrationId = (int) ($params['id'] ?? 0);
+
+        if ($migrationId <= 0) {
+            http_response_code(400);
+
+            echo json_encode([
+                'error' => 'Invalid migration ID'
+            ]);
+
+            return;
+        }
+
+        $token = bin2hex(random_bytes(32));
+
+        $tokenHash = hash('sha256', $token);
+
+        $statement = $db->prepare("
+            UPDATE server_migrations
+            SET
+                transfer_token_hash = :token_hash,
+                transfer_token_expires_at =
+                    NOW() + INTERVAL '5 minutes',
+                transfer_token_used_at = NULL
+            WHERE id = :id
+            AND destination_host_id = :host_id
+            AND destination_agent_id = :agent_id
+            AND status = 'transferring'
+            AND progress = 50
+            RETURNING id
+        ");
+
+        $statement->execute([
+            'id' => $migrationId,
+            'host_id' => $agent['host_id'],
+            'agent_id' => $agent['id'],
+            'token_hash' => $tokenHash
+        ]);
+
+        if (!$statement->fetchColumn()) {
+
+            http_response_code(403);
+
+            echo json_encode([
+                'error' =>
+                    'Transfer not owned by this destination agent'
+            ]);
+
+            return;
+        }
+
+        echo json_encode([
+            'transfer_token' => $token,
+            'expires_in' => 300
+        ]);
+    }
+
+    public static function validateTransferToken(
+        array $params
+    ): void {
+
+        $db = get_db();
+
+        $agent = self::authenticatedAgent($db);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $body = json_decode(
+            file_get_contents('php://input'),
+            true
+        );
+
+        $token = $body['transfer_token'] ?? null;
+
+        if (
+            !is_string($token)
+            || !preg_match('/^[a-f0-9]{64}$/', $token)
+        ) {
+
+            http_response_code(400);
+
+            echo json_encode([
+                'error' => 'Invalid transfer token'
+            ]);
+
+            return;
+        }
+
+        $tokenHash = hash('sha256', $token);
+
+        $statement = $db->prepare("
+            UPDATE server_migrations
+            SET transfer_token_used_at = NOW()
+            WHERE id = :id
+            AND source_host_id = :host_id
+            AND claimed_by_agent_id = :agent_id
+            AND status = 'transferring'
+            AND progress = 50
+            AND transfer_token_hash = :token_hash
+            AND transfer_token_expires_at > NOW()
+            AND transfer_token_used_at IS NULL
+            RETURNING id
+        ");
+
+        $statement->execute([
+            'id' => $params['id'],
+            'host_id' => $agent['host_id'],
+            'agent_id' => $agent['id'],
+            'token_hash' => $tokenHash
+        ]);
+
+        if (!$statement->fetchColumn()) {
+
+            http_response_code(403);
+
+            echo json_encode([
+                'error' => 'Invalid or expired transfer token'
+            ]);
+
+            return;
+        }
+
+        echo json_encode([
+            'valid' => true
+        ]);
+    }
 }
