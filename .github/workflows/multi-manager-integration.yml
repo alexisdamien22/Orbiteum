@@ -374,6 +374,7 @@ jobs:
           MANAGER_PORT=9001 \
           MIGRATION_DOWNLOAD_ROOT=/tmp/orbiteum-manager-b/migration-downloads \
           MIGRATION_STAGING_ROOT=/tmp/orbiteum-manager-b/migration-staging \
+          INSTALLATION_ROOT=/tmp/orbiteum-manager-b \
           ENABLE_MIGRATION_DOWNLOAD_POLLING=true \
           nohup mvn -q exec:java \
             -Dexec.mainClass=com.alexisdamien22.servermanager.Main \

@@ -29,6 +29,7 @@ public class MigrationDownloadService {
     private final HttpClient client;
     private final Path downloadRoot;
     private final MigrationExtractionService extractionService;
+    private final MigrationPromotionService promotionService;
 
 
     public MigrationDownloadService(
@@ -53,6 +54,18 @@ public class MigrationDownloadService {
         this.extractionService =
             new MigrationExtractionService(
                 stagingRoot
+            );
+
+        Path installationRoot = Path.of(
+            System.getenv().getOrDefault(
+                "INSTALLATION_ROOT",
+                "."
+            )
+        );
+
+        this.promotionService =
+            new MigrationPromotionService(
+                installationRoot
             );
     }
 
@@ -111,6 +124,11 @@ public class MigrationDownloadService {
         String expectedSha256 = JsonUtils.extractString(
             body,
             "archive_sha256"
+        );
+
+        String installPath = JsonUtils.extractString(
+            body,
+            "install_path"
         );
 
         HttpRequest tokenRequest = HttpRequest.newBuilder()
@@ -331,6 +349,54 @@ public class MigrationDownloadService {
                     + extractedResponse.statusCode()
                 );
             }
+
+            Path destination =
+                promotionService.promote(
+                    stagingDirectory,
+                    installPath
+                );
+
+            System.out.println(
+                "Migration files promoted to "
+                + destination
+            );
+
+            HttpRequest promotedRequest = HttpRequest.newBuilder()
+                .uri(URI.create(
+                    apiUrl
+                    + "/api/agents/migrations/"
+                    + migrationId
+                    + "/promoted"
+                ))
+                .timeout(Duration.ofSeconds(30))
+                .header(
+                    "Authorization",
+                    "Bearer " + agentInfo.getToken()
+                )
+                .POST(
+                    HttpRequest.BodyPublishers.noBody()
+                )
+                .build();
+
+            HttpResponse<String> promotedResponse =
+                client.send(
+                    promotedRequest,
+                    HttpResponse.BodyHandlers.ofString()
+                );
+
+            if (promotedResponse.statusCode() != 200) {
+
+                throw new IOException(
+                    "Failed confirming migration promotion: HTTP "
+                    + promotedResponse.statusCode()
+                );
+            }
+
+            System.out.println(
+                "Migration #"
+                + migrationId
+                + " promoted successfully"
+            );
 
             System.out.println(
                 "Migration #"

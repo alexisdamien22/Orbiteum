@@ -287,7 +287,7 @@ function waitForTransfer(
 
         if (
             $lastStatus === 'verifying'
-            && $lastProgress === 80
+            && $lastProgress === 90
         ) {
             return $migration;
         }
@@ -547,10 +547,9 @@ assertTransfer(
 );
 
 assertTransfer(
-    (int) $migration['progress'] === 80,
-    'Migration progress reached 80%'
+    (int) $migration['progress'] === 90,
+    'Migration promotion reached 90%'
 );
-
 
 // ============================================================
 // 8. VERIFY DESTINATION AGENT
@@ -673,9 +672,39 @@ assertTransfer(
     'Migration remains in verification stage'
 );
 
+// ============================================================
+// 12. VERIFY DESTINATION PROMOTION
+// ============================================================
+
+echo "\n";
+echo "Verifying promoted migration files...\n";
+
+$destinationDirectory =
+    '/tmp/orbiteum-manager-b/servers/migration-transfer-paper';
+
+assertTransfer(
+    is_dir($destinationDirectory),
+    'Destination installation directory exists'
+);
+
+assertTransfer(
+    is_file($destinationDirectory . '/paper.jar'),
+    'Paper JAR promoted on destination'
+);
+
+assertTransfer(
+    is_file($destinationDirectory . '/eula.txt'),
+    'EULA promoted on destination'
+);
+
+assertTransfer(
+    is_file($destinationDirectory . '/server.properties'),
+    'Server properties promoted on destination'
+);
+
 
 // ============================================================
-// 12. VERIFY SERVER OWNERSHIP UNCHANGED
+// 13. VERIFY SERVER OWNERSHIP UNCHANGED
 // ============================================================
 
 $statement = $pdo->prepare("

@@ -632,11 +632,14 @@ class MigrationController
                     m.source_host_id,
                     m.destination_host_id,
                     m.archive_size,
-                    m.archive_sha256,
+                    m.archive_sha256,,
+                    s.install_path
                     h.agent_url AS source_agent_url
                 FROM server_migrations m
                 JOIN hosts h
                     ON h.id = m.source_host_id
+                JOIN servers s
+                    ON s.id = m.server_id
                 WHERE m.destination_host_id = :host_id
                 AND m.status = 'transferring'
                 AND m.progress = 40
@@ -1021,6 +1024,68 @@ class MigrationController
             'success' => true,
             'status' => 'verifying',
             'progress' => 80
+        ]);
+    }
+
+    public static function promoted(
+        array $params
+    ): void {
+
+        $db = get_db();
+
+        $agent = self::authenticatedAgent($db);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $migrationId = (int) ($params['id'] ?? 0);
+
+        if ($migrationId <= 0) {
+            http_response_code(400);
+
+            echo json_encode([
+                'error' => 'Invalid migration ID'
+            ]);
+
+            return;
+        }
+
+        $statement = $db->prepare("
+            UPDATE server_migrations
+            SET
+                status = 'verifying',
+                progress = 90
+            WHERE id = :id
+            AND destination_host_id = :host_id
+            AND destination_agent_id = :agent_id
+            AND status = 'verifying'
+            AND progress = 80
+            RETURNING id
+        ");
+
+        $statement->execute([
+            'id' => $migrationId,
+            'host_id' => $agent['host_id'],
+            'agent_id' => $agent['id']
+        ]);
+
+        if (!$statement->fetchColumn()) {
+
+            http_response_code(403);
+
+            echo json_encode([
+                'error' =>
+                    'Migration not owned or not ready for promotion'
+            ]);
+
+            return;
+        }
+
+        echo json_encode([
+            'success' => true,
+            'status' => 'verifying',
+            'progress' => 90
         ]);
     }
 }
