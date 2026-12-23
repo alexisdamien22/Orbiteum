@@ -61,7 +61,8 @@ public final class JsonUtils {
             );
         }
 
-        return matcher.group(1);
+        return matcher.group(1)
+            .replace("\\/", "/");
     }
 
     public static boolean containsNull(
