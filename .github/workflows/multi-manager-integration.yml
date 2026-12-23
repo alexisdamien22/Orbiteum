@@ -396,6 +396,8 @@ jobs:
           exit 1
 
       - name: Run Migration Transfer Integration
+        env:
+          MIGRATION_DOWNLOAD_ROOT: /tmp/orbiteum-manager-b/migration-downloads
         run: |
           php tests/migration-transfer-integration.php
 

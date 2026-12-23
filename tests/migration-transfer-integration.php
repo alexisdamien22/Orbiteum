@@ -5,14 +5,22 @@ declare(strict_types=1);
 // ============================================================
 // ORBITEUM - MIGRATION TRANSFER INTEGRATION
 //
-// Verifies:
-// - Destination manager claims transfer
-// - Transfer token is consumed
-// - ZIP downloaded over HTTP
-// - Archive size matches PostgreSQL
-// - SHA-256 matches PostgreSQL
-// - Migration progress reaches 60%
-// - Server ownership remains unchanged
+// Tests:
+// 1. Create dedicated Paper server
+// 2. Wait for installation
+// 3. Verify application registration
+// 4. Create migration
+// 5. Wait for automatic transfer
+// 6. Verify destination agent
+// 7. Verify transfer token consumption
+// 8. Verify downloaded ZIP
+// 9. Verify SHA-256
+// 10. Verify server ownership unchanged
+// ============================================================
+
+
+// ============================================================
+// ASSERTION HELPER
 // ============================================================
 
 function assertTransfer(
@@ -26,6 +34,79 @@ function assertTransfer(
 
     echo "[PASS] $message\n";
 }
+
+
+// ============================================================
+// API REQUEST HELPER
+// ============================================================
+
+function transferApiRequest(
+    string $method,
+    string $path,
+    ?array $payload = null
+): array {
+
+    $apiUrl = rtrim(
+        getenv('API_URL') ?: 'http://127.0.0.1:8000',
+        '/'
+    );
+
+    $options = [
+        'http' => [
+            'method' => $method,
+            'header' => "Content-Type: application/json\r\n",
+            'ignore_errors' => true,
+            'timeout' => 30
+        ]
+    ];
+
+    if ($payload !== null) {
+
+        $options['http']['content'] = json_encode(
+            $payload,
+            JSON_THROW_ON_ERROR
+        );
+    }
+
+    $context = stream_context_create($options);
+
+    $response = @file_get_contents(
+        $apiUrl . $path,
+        false,
+        $context
+    );
+
+    if ($response === false) {
+
+        throw new RuntimeException(
+            "API request failed: $method $path"
+        );
+    }
+
+    $statusLine =
+        $http_response_header[0] ?? '';
+
+    preg_match(
+        '/\s(\d{3})\s/',
+        $statusLine,
+        $matches
+    );
+
+    return [
+        'status' => (int) ($matches[1] ?? 0),
+        'body' => json_decode(
+            $response,
+            true,
+            512,
+            JSON_THROW_ON_ERROR
+        )
+    ];
+}
+
+
+// ============================================================
+// DATABASE HELPERS
+// ============================================================
 
 function getTransferMigration(
     PDO $pdo,
@@ -44,7 +125,8 @@ function getTransferMigration(
             progress,
             archive_size,
             archive_sha256,
-            transfer_token_used_at
+            transfer_token_used_at,
+            error_message
         FROM server_migrations
         WHERE id = :id
     ");
@@ -58,6 +140,7 @@ function getTransferMigration(
     );
 
     if (!$migration) {
+
         throw new RuntimeException(
             "Migration $migrationId not found"
         );
@@ -66,13 +149,125 @@ function getTransferMigration(
     return $migration;
 }
 
+
+function waitForInstallation(
+    PDO $pdo,
+    int $jobId,
+    int $timeoutSeconds = 360
+): void {
+
+    $deadline = time() + $timeoutSeconds;
+
+    while (time() < $deadline) {
+
+        $statement = $pdo->prepare("
+            SELECT
+                status,
+                error_message
+            FROM installation_jobs
+            WHERE id = :id
+        ");
+
+        $statement->execute([
+            'id' => $jobId
+        ]);
+
+        $job = $statement->fetch(
+            PDO::FETCH_ASSOC
+        );
+
+        if (!$job) {
+
+            throw new RuntimeException(
+                "Installation job $jobId disappeared"
+            );
+        }
+
+        echo "Installation status: "
+            . $job['status']
+            . "\n";
+
+        if ($job['status'] === 'completed') {
+            return;
+        }
+
+        if (
+            $job['status'] === 'failed'
+            || $job['status'] === 'cancelled'
+        ) {
+
+            throw new RuntimeException(
+                'Installation failed: '
+                . (
+                    $job['error_message']
+                    ?? $job['status']
+                )
+            );
+        }
+
+        sleep(2);
+    }
+
+    throw new RuntimeException(
+        "Installation job $jobId timed out"
+    );
+}
+
+
+function waitForApplicationRegistration(
+    int $port,
+    string $applicationId,
+    int $timeoutSeconds = 60
+): void {
+
+    $deadline = time() + $timeoutSeconds;
+
+    while (time() < $deadline) {
+
+        $response = @file_get_contents(
+            "http://127.0.0.1:$port/applications"
+        );
+
+        if ($response !== false) {
+
+            $applications = json_decode(
+                $response,
+                true
+            );
+
+            if (is_array($applications)) {
+
+                foreach ($applications as $application) {
+
+                    if (
+                        ($application['id'] ?? null)
+                        === $applicationId
+                    ) {
+                        return;
+                    }
+                }
+            }
+        }
+
+        sleep(2);
+    }
+
+    throw new RuntimeException(
+        "Application $applicationId was not registered"
+    );
+}
+
+
 function waitForTransfer(
     PDO $pdo,
     int $migrationId,
-    int $timeoutSeconds = 180
+    int $timeoutSeconds = 240
 ): array {
 
     $deadline = time() + $timeoutSeconds;
+
+    $lastStatus = '';
+    $lastProgress = 0;
 
     while (time() < $deadline) {
 
@@ -81,27 +276,40 @@ function waitForTransfer(
             $migrationId
         );
 
-        echo "Transfer progress: "
-            . $migration['progress']
+        $lastStatus = $migration['status'];
+        $lastProgress = (int) $migration['progress'];
+
+        echo "Migration status: "
+            . $lastStatus
+            . " | Progress: "
+            . $lastProgress
             . "%\n";
 
         if (
-            $migration['status'] === 'transferring'
-            && (int) $migration['progress'] === 60
+            $lastStatus === 'transferring'
+            && $lastProgress === 60
         ) {
             return $migration;
         }
 
         if (
             in_array(
-                $migration['status'],
-                ['failed', 'cancelled', 'rolled_back'],
+                $lastStatus,
+                [
+                    'failed',
+                    'cancelled',
+                    'rolled_back'
+                ],
                 true
             )
         ) {
+
             throw new RuntimeException(
-                "Migration failed: "
-                . $migration['status']
+                'Migration failed: '
+                . (
+                    $migration['error_message']
+                    ?? $lastStatus
+                )
             );
         }
 
@@ -109,12 +317,15 @@ function waitForTransfer(
     }
 
     throw new RuntimeException(
-        "Migration $migrationId did not reach 60%"
+        "Migration $migrationId did not reach 60%. "
+        . "Last status: $lastStatus, "
+        . "progress: $lastProgress%"
     );
 }
 
+
 // ============================================================
-// DATABASE
+// DATABASE CONNECTION
 // ============================================================
 
 $pdo = new PDO(
@@ -132,45 +343,195 @@ $pdo = new PDO(
     ]
 );
 
-$hostA = (int) (getenv('HOST_A_ID') ?: 1);
-$hostB = (int) (getenv('HOST_B_ID') ?: 2);
+$hostA = (int) (
+    getenv('HOST_A_ID') ?: 1
+);
+
+$hostB = (int) (
+    getenv('HOST_B_ID') ?: 2
+);
+
+$managerAPort = (int) (
+    getenv('MANAGER_A_PORT') ?: 9000
+);
 
 echo "\n";
 echo "=================================\n";
 echo "Migration transfer integration\n";
 echo "=================================\n";
 
+
 // ============================================================
-// 1. FIND ARCHIVE READY FOR TRANSFER
+// 1. GET MINECRAFT GAME AND PAPER SOFTWARE
+// ============================================================
+
+$gameId = (int) $pdo->query("
+    SELECT id
+    FROM games
+    WHERE slug = 'minecraft'
+")->fetchColumn();
+
+assertTransfer(
+    $gameId > 0,
+    'Minecraft game available'
+);
+
+$softwareStatement = $pdo->prepare("
+    SELECT id
+    FROM server_software
+    WHERE game_id = :game_id
+      AND slug = 'paper'
+");
+
+$softwareStatement->execute([
+    'game_id' => $gameId
+]);
+
+$softwareId = (int) $softwareStatement->fetchColumn();
+
+assertTransfer(
+    $softwareId > 0,
+    'Paper software available'
+);
+
+
+// ============================================================
+// 2. CREATE DEDICATED PAPER SERVER
+// ============================================================
+
+$response = transferApiRequest(
+    'POST',
+    '/api/servers',
+    [
+        'host_id' => $hostA,
+        'game_id' => $gameId,
+        'software_id' => $softwareId,
+        'name' => 'Migration Transfer Paper',
+        'install_path' =>
+            'servers/migration-transfer-paper',
+        'configuration' => [
+            'name' => 'Migration Transfer Paper',
+            'minecraftVersion' => '26.3',
+            'build' => 'latest'
+        ]
+    ]
+);
+
+assertTransfer(
+    in_array(
+        $response['status'],
+        [200, 201],
+        true
+    ),
+    'Transfer test server created'
+);
+
+$serverId = (int) (
+    $response['body']['server_id'] ?? 0
+);
+
+$jobId = (int) (
+    $response['body']['job_id'] ?? 0
+);
+
+assertTransfer(
+    $serverId > 0 && $jobId > 0,
+    'Transfer installation job created'
+);
+
+echo "Server ID: $serverId\n";
+echo "Installation Job ID: $jobId\n";
+
+
+// ============================================================
+// 3. WAIT FOR PAPER INSTALLATION
+// ============================================================
+
+echo "Waiting for Paper installation...\n";
+
+waitForInstallation(
+    $pdo,
+    $jobId
+);
+
+assertTransfer(
+    true,
+    'Transfer Paper installation completed'
+);
+
+
+// ============================================================
+// 4. VERIFY STARTUP CONFIGURATION
 // ============================================================
 
 $statement = $pdo->prepare("
-    SELECT id
-    FROM server_migrations
-    WHERE source_host_id = :source_host
-      AND destination_host_id = :destination_host
-      AND status = 'transferring'
-      AND progress = 40
-      AND archive_size > 0
-      AND archive_sha256 IS NOT NULL
-    ORDER BY id DESC
-    LIMIT 1
+    SELECT startup_args
+    FROM servers
+    WHERE id = :id
 ");
 
 $statement->execute([
-    'source_host' => $hostA,
-    'destination_host' => $hostB
+    'id' => $serverId
 ]);
 
-$migrationId = (int) $statement->fetchColumn();
+$startupArgs = $statement->fetchColumn();
+
+assertTransfer(
+    $startupArgs !== false
+    && $startupArgs !== null,
+    'Startup configuration persisted'
+);
+
+
+// ============================================================
+// 5. WAIT FOR APPLICATION REGISTRATION
+// ============================================================
+
+$applicationId = 'server-' . $serverId;
+
+waitForApplicationRegistration(
+    $managerAPort,
+    $applicationId
+);
+
+assertTransfer(
+    true,
+    'Transfer application registered on Manager A'
+);
+
+
+// ============================================================
+// 6. CREATE MIGRATION
+// ============================================================
+
+$response = transferApiRequest(
+    'POST',
+    '/api/migrations',
+    [
+        'server_id' => $serverId,
+        'destination_host_id' => $hostB
+    ]
+);
+
+assertTransfer(
+    $response['status'] === 201,
+    'Transfer migration created'
+);
+
+$migrationId = (int) (
+    $response['body']['migration_id'] ?? 0
+);
 
 assertTransfer(
     $migrationId > 0,
-    'Migration archive ready for transfer'
+    'Transfer migration ID returned'
 );
 
+echo "Tracking migration $migrationId\n";
+
+
 // ============================================================
-// 2. WAIT FOR DESTINATION DOWNLOAD
+// 7. WAIT FOR AUTOMATIC TRANSFER
 // ============================================================
 
 echo "Waiting for Manager B to download archive...\n";
@@ -185,8 +546,9 @@ assertTransfer(
     'Migration progress reached 60%'
 );
 
+
 // ============================================================
-// 3. VERIFY DESTINATION AGENT
+// 8. VERIFY DESTINATION AGENT
 // ============================================================
 
 $statement = $pdo->prepare("
@@ -202,13 +564,19 @@ $statement->execute([
 $agentBId = (int) $statement->fetchColumn();
 
 assertTransfer(
+    $agentBId > 0,
+    'Destination agent exists'
+);
+
+assertTransfer(
     (int) $migration['destination_agent_id']
         === $agentBId,
     'Transfer claimed by Manager B'
 );
 
+
 // ============================================================
-// 4. VERIFY TRANSFER TOKEN CONSUMED
+// 9. VERIFY TRANSFER TOKEN CONSUMED
 // ============================================================
 
 assertTransfer(
@@ -216,14 +584,14 @@ assertTransfer(
     'Transfer token consumed'
 );
 
+
 // ============================================================
-// 5. VERIFY DOWNLOADED ARCHIVE
+// 10. VERIFY DOWNLOADED ARCHIVE
 // ============================================================
 
 $downloadRoot =
     getenv('MIGRATION_DOWNLOAD_ROOT')
-    ?: dirname(__DIR__)
-        . '/java-manager/data/migration-downloads';
+    ?: '/tmp/orbiteum-manager-b/migration-downloads';
 
 $archivePath = rtrim(
     $downloadRoot,
@@ -241,7 +609,7 @@ $actualSize = filesize(
 
 assertTransfer(
     $actualSize === (int) $migration['archive_size'],
-    'Downloaded archive size matches'
+    'Downloaded archive size matches PostgreSQL'
 );
 
 $actualSha256 = hash_file(
@@ -250,15 +618,17 @@ $actualSha256 = hash_file(
 );
 
 assertTransfer(
-    hash_equals(
+    is_string($actualSha256)
+    && hash_equals(
         $migration['archive_sha256'],
         $actualSha256
     ),
-    'Downloaded SHA-256 matches'
+    'Downloaded SHA-256 matches PostgreSQL'
 );
 
+
 // ============================================================
-// 6. VERIFY SERVER OWNERSHIP UNCHANGED
+// 11. VERIFY SERVER OWNERSHIP UNCHANGED
 // ============================================================
 
 $statement = $pdo->prepare("
@@ -268,15 +638,17 @@ $statement = $pdo->prepare("
 ");
 
 $statement->execute([
-    'id' => $migration['server_id']
+    'id' => $serverId
 ]);
 
-$currentHost = (int) $statement->fetchColumn();
+$currentHost = $statement->fetchColumn();
 
 assertTransfer(
-    $currentHost === $hostA,
+    $currentHost !== false
+    && (int) $currentHost === $hostA,
     'Server ownership remains Host A'
 );
+
 
 // ============================================================
 // SUMMARY
@@ -288,7 +660,7 @@ echo "Migration transfer succeeded\n";
 echo "=================================\n";
 
 echo "Migration ID : $migrationId\n";
-echo "Server ID    : {$migration['server_id']}\n";
+echo "Server ID    : $serverId\n";
 echo "Progress     : {$migration['progress']}%\n";
 echo "Archive      : $archivePath\n";
 
