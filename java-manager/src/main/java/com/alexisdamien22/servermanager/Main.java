@@ -11,8 +11,10 @@ import com.alexisdamien22.servermanager.http.ApplicationStatusHandler;
 import com.alexisdamien22.servermanager.http.ApplicationsHandler;
 import com.alexisdamien22.servermanager.http.CatalogHandler;
 import com.alexisdamien22.servermanager.http.HealthHandler;
+import com.alexisdamien22.servermanager.http.MigrationArchiveHandler;
 import com.alexisdamien22.servermanager.http.StartApplicationHandler;
 import com.alexisdamien22.servermanager.http.StopApplicationHandler;
+import com.alexisdamien22.servermanager.migration.MigrationDownloadService;
 import com.alexisdamien22.servermanager.migration.MigrationService;
 import com.alexisdamien22.servermanager.http.ApplicationLogsHandler;
 import com.alexisdamien22.servermanager.http.ApplicationProcessHandler;
@@ -23,6 +25,7 @@ import com.alexisdamien22.servermanager.application.ApplicationStateService;
 import com.sun.net.httpserver.HttpServer;
 
 import java.net.InetSocketAddress;
+import java.nio.file.Path;
 
 public class Main {
 
@@ -45,6 +48,8 @@ public class Main {
 
         ApplicationManager applicationManager =
             new ApplicationManager();
+
+        AgentInfo agentInfo;
         
         try {
 
@@ -65,7 +70,7 @@ public class Main {
                     hostId
                 );
 
-            AgentInfo agentInfo =
+            agentInfo =
                     registrationService
                         .loadOrRegister();
             
@@ -93,6 +98,66 @@ public class Main {
                     agentInfo,
                     applicationManager
                 );
+
+            MigrationDownloadService downloadService =
+                new MigrationDownloadService(
+                    apiUrl,
+                    agentInfo,
+                    Path.of(
+                        System.getenv().getOrDefault(
+                            "MIGRATION_DOWNLOAD_ROOT",
+                            "data/migration-downloads"
+                        )
+                    )
+                );
+
+            Thread downloadThread = new Thread(() -> {
+
+                while (!Thread.currentThread().isInterrupted()) {
+
+                    try {
+
+                        downloadService.processNext();
+
+                        Thread.sleep(5000);
+
+                    } catch (InterruptedException exception) {
+
+                        Thread.currentThread().interrupt();
+                        break;
+
+                    } catch (Exception exception) {
+
+                        System.err.println(
+                            "Migration download polling failed: "
+                            + exception.getMessage()
+                        );
+
+                        try {
+                            Thread.sleep(5000);
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                }
+            });
+
+            downloadThread.setDaemon(true);
+
+            if (Boolean.parseBoolean(
+                    System.getenv().getOrDefault(
+                        "ENABLE_MIGRATION_DOWNLOAD_POLLING",
+                        "false"
+                    )
+            )) {
+
+                downloadThread.start();
+
+                System.out.println(
+                    "Migration download polling enabled"
+                );
+            }
 
             Thread migrationThread = new Thread(() -> {
 
@@ -291,6 +356,20 @@ public class Main {
         server.createContext(
             "/catalog",
             new CatalogHandler()
+        );
+
+        server.createContext(
+            "/migrations/",
+            new MigrationArchiveHandler(
+                apiUrl,
+                agentInfo,
+                Path.of(
+                    System.getenv().getOrDefault(
+                        "MIGRATION_ARCHIVE_ROOT",
+                        "data/migration-archives"
+                    )
+                )
+            )
         );
 
         if (

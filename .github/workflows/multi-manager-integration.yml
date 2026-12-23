@@ -205,6 +205,7 @@ jobs:
           API_URL="$API_URL" \
           MANAGER_PORT=9000 \
           ENABLE_TEST_ENDPOINTS=true \
+          MIGRATION_ARCHIVE_ROOT=/tmp/orbiteum-manager-a/migration-archives \
           nohup mvn -q exec:java \
             -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
             > /tmp/manager-a.log 2>&1 < /dev/null &
@@ -270,6 +271,8 @@ jobs:
           AGENT_ENROLLMENT_TOKEN=test \
           API_URL="$API_URL" \
           MANAGER_PORT=9001 \
+          MIGRATION_DOWNLOAD_ROOT=/tmp/orbiteum-manager-b/migration-downloads \
+          ENABLE_MIGRATION_DOWNLOAD_POLLING=false \
           nohup mvn -q exec:java \
             -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
             > /tmp/manager-b.log 2>&1 < /dev/null &
@@ -334,6 +337,68 @@ jobs:
         run: |
           php tests/migration-preparation-integration.php
 
+      - name: Stop Manager B Before Transfer Test
+        shell: bash
+        run: |
+          echo "Stopping Manager B..."
+
+          kill "$(cat /tmp/manager-b.pid)"
+
+          for i in {1..30}; do
+            if ! curl -fsS \
+              http://127.0.0.1:9001/health \
+              > /dev/null 2>&1
+            then
+              echo "Manager B stopped"
+              exit 0
+            fi
+
+            sleep 1
+          done
+
+          echo "Manager B did not stop"
+          exit 1
+
+      - name: Restart Manager B With Download Polling
+        shell: bash
+        run: |
+          set -e
+
+          cd "$GITHUB_WORKSPACE/java-manager"
+
+          HOST_ID=2 \
+          AGENT_NAME=manager-b \
+          AGENT_IDENTITY_FILE=/tmp/orbiteum-manager-b/agent-identity.properties \
+          AGENT_ENROLLMENT_TOKEN=test \
+          API_URL="$API_URL" \
+          MANAGER_PORT=9001 \
+          MIGRATION_DOWNLOAD_ROOT=/tmp/orbiteum-manager-b/migration-downloads \
+          ENABLE_MIGRATION_DOWNLOAD_POLLING=true \
+          nohup mvn -q exec:java \
+            -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
+            > /tmp/manager-b-transfer.log 2>&1 < /dev/null &
+
+          echo $! > /tmp/manager-b.pid
+
+          for i in {1..60}; do
+            if curl -fsS \
+              http://127.0.0.1:9001/health \
+              > /dev/null 2>&1
+            then
+              echo "Manager B restarted with download polling"
+              exit 0
+            fi
+
+            sleep 1
+          done
+
+          cat /tmp/manager-b-transfer.log
+          exit 1
+
+      - name: Run Migration Transfer Integration
+        run: |
+          php tests/migration-transfer-integration.php
+
       - name: Manager Logs
         if: always()
         run: |
@@ -342,6 +407,9 @@ jobs:
 
           echo "========== MANAGER B =========="
           cat /tmp/manager-b.log || true
+
+          echo "========== MANAGER B TRANSFER =========="
+          cat /tmp/manager-b-transfer.log || true
 
           echo "========== PHP API =========="
           cat /tmp/api.log || true

@@ -864,4 +864,100 @@ class MigrationController
             'valid' => true
         ]);
     }
+
+    public static function downloaded(
+        array $params
+    ): void {
+
+        $db = get_db();
+
+        $agent = self::authenticatedAgent($db);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $migrationId = (int) ($params['id'] ?? 0);
+
+        if ($migrationId <= 0) {
+            http_response_code(400);
+
+            echo json_encode([
+                'error' => 'Invalid migration ID'
+            ]);
+
+            return;
+        }
+
+        $body = json_decode(
+            file_get_contents('php://input'),
+            true
+        );
+
+        if (
+            !is_array($body)
+            || !filter_var(
+                $body['archive_size'] ?? null,
+                FILTER_VALIDATE_INT,
+                ['options' => ['min_range' => 1]]
+            )
+            || !is_string(
+                $body['archive_sha256'] ?? null
+            )
+            || !preg_match(
+                '/^[a-f0-9]{64}$/',
+                $body['archive_sha256']
+            )
+        ) {
+
+            http_response_code(400);
+
+            echo json_encode([
+                'error' => 'Invalid archive verification data'
+            ]);
+
+            return;
+        }
+
+        $statement = $db->prepare("
+            UPDATE server_migrations
+            SET
+                progress = 60
+            WHERE id = :id
+            AND destination_host_id = :host_id
+            AND destination_agent_id = :agent_id
+            AND status = 'transferring'
+            AND progress = 50
+            AND archive_size = :archive_size
+            AND archive_sha256 = :archive_sha256
+            AND transfer_token_used_at IS NOT NULL
+            RETURNING id
+        ");
+
+        $statement->execute([
+            'id' => $migrationId,
+            'host_id' => $agent['host_id'],
+            'agent_id' => $agent['id'],
+            'archive_size' => $body['archive_size'],
+            'archive_sha256' => $body['archive_sha256']
+        ]);
+
+        if (!$statement->fetchColumn()) {
+
+            http_response_code(403);
+
+            echo json_encode([
+                'error' =>
+                    'Transfer not owned or archive verification failed'
+            ]);
+
+            return;
+        }
+
+        echo json_encode([
+            'success' => true,
+            'status' => 'transferring',
+            'progress' => 60
+        ]);
+    }
 }
