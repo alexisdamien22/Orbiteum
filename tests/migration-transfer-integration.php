@@ -632,39 +632,39 @@ assertTransfer(
 
 
 // ============================================================
-// 11. VERIFY DESTINATION EXTRACTION
+// 11. VERIFY DESTINATION PROMOTION
 // ============================================================
 
 echo "\n";
-echo "Verifying extracted migration files...\n";
+echo "Verifying promoted migration files...\n";
 
-$stagingRoot =
-    getenv('MIGRATION_STAGING_ROOT')
-    ?: '/tmp/orbiteum-manager-b/migration-staging';
+$destinationRoot =
+    getenv('INSTALLATION_ROOT')
+    ?: '/tmp/orbiteum-manager-b';
 
-$stagingDirectory = rtrim(
-    $stagingRoot,
+$destinationDirectory = rtrim(
+    $destinationRoot,
     '/\\'
-) . '/migration-' . $migrationId;
+) . '/servers/migration-transfer-paper';
 
 assertTransfer(
-    is_dir($stagingDirectory),
-    'Migration staging directory exists'
+    is_dir($destinationDirectory),
+    'Destination installation directory exists'
 );
 
 assertTransfer(
-    is_file($stagingDirectory . '/paper.jar'),
-    'Paper JAR extracted'
+    is_file($destinationDirectory . '/paper.jar'),
+    'Paper JAR promoted on destination'
 );
 
 assertTransfer(
-    is_file($stagingDirectory . '/eula.txt'),
-    'EULA extracted'
+    is_file($destinationDirectory . '/eula.txt'),
+    'EULA promoted on destination'
 );
 
 assertTransfer(
-    is_file($stagingDirectory . '/server.properties'),
-    'Server properties extracted'
+    is_file($destinationDirectory . '/server.properties'),
+    'Server properties promoted on destination'
 );
 
 assertTransfer(
@@ -672,8 +672,27 @@ assertTransfer(
     'Migration remains in verification stage'
 );
 
+assertTransfer(
+    (int) $migration['progress'] === 90,
+    'Migration promotion reached 90%'
+);
+
+
 // ============================================================
-// 12. VERIFY DESTINATION PROMOTION
+// 12. VERIFY SOURCE INSTALLATION PRESERVED
+// ============================================================
+
+$sourceDirectory =
+    dirname(__DIR__)
+    . '/java-manager/servers/migration-transfer-paper';
+
+assertTransfer(
+    is_file($sourceDirectory . '/paper.jar'),
+    'Source Paper JAR preserved'
+);
+
+// ============================================================
+// 13. VERIFY DESTINATION PROMOTION
 // ============================================================
 
 echo "\n";
@@ -704,7 +723,7 @@ assertTransfer(
 
 
 // ============================================================
-// 13. VERIFY SERVER OWNERSHIP UNCHANGED
+// 14. VERIFY SERVER OWNERSHIP UNCHANGED
 // ============================================================
 
 $statement = $pdo->prepare("
