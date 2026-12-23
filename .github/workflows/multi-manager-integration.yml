@@ -132,6 +132,22 @@ jobs:
               FROM hosts
               ORDER BY id;
             "
+      
+      - name: Configure Manager URLs
+        run: |
+          PGPASSWORD="$DB_PASS" psql \
+            -h "$DB_HOST" \
+            -U "$DB_USER" \
+            -d "$DB_NAME" \
+            -v ON_ERROR_STOP=1 \
+            -c "
+              UPDATE hosts
+              SET agent_url = CASE id
+                  WHEN 1 THEN 'http://127.0.0.1:9000'
+                  WHEN 2 THEN 'http://127.0.0.1:9001'
+              END
+              WHERE id IN (1, 2);
+            "
 
       - name: Start API
         run: |

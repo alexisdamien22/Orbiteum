@@ -608,4 +608,120 @@ class MigrationController
             'progress' => 40
         ]);
     }
+
+    public static function claimTransfer(
+        array $params = []
+    ): void {
+
+        $db = get_db();
+
+        $agent = self::authenticatedAgent($db);
+
+        if ($agent === null) {
+            return;
+        }
+
+        try {
+
+            $db->beginTransaction();
+
+            $statement = $db->prepare("
+                SELECT
+                    m.id,
+                    m.server_id,
+                    m.source_host_id,
+                    m.destination_host_id,
+                    m.archive_size,
+                    m.archive_sha256,
+                    h.agent_url AS source_agent_url
+                FROM server_migrations m
+                JOIN hosts h
+                    ON h.id = m.source_host_id
+                WHERE m.destination_host_id = :host_id
+                AND m.status = 'transferring'
+                AND m.progress = 40
+                AND m.archive_size > 0
+                AND m.archive_sha256 IS NOT NULL
+                ORDER BY m.id
+                LIMIT 1
+                FOR UPDATE OF m SKIP LOCKED
+            ");
+
+            $statement->execute([
+                'host_id' => $agent['host_id']
+            ]);
+
+            $migration = $statement->fetch(
+                PDO::FETCH_ASSOC
+            );
+
+            if (!$migration) {
+
+                $db->commit();
+
+                echo json_encode([
+                    'migration' => null
+                ]);
+
+                return;
+            }
+
+            if (
+                empty($migration['source_agent_url'])
+            ) {
+
+                $db->rollBack();
+
+                http_response_code(409);
+
+                echo json_encode([
+                    'error' =>
+                        'Source manager URL is not configured'
+                ]);
+
+                return;
+            }
+
+            $update = $db->prepare("
+                UPDATE server_migrations
+                SET progress = 50,
+                destination_agent_id = :agent_id,
+                transfer_claimed_at = NOW()
+                WHERE id = :id
+                AND status = 'transferring'
+                AND progress = 40
+            ");
+
+            $update->execute([
+                'id' => $migration['id'],
+                'agent_id' => $agent['id']
+            ]);
+
+            $db->commit();
+
+            $migration['progress'] = 50;
+
+            echo json_encode([
+                'migration' => $migration
+            ]);
+
+        } catch (Throwable $exception) {
+
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+
+            error_log(
+                'Destination transfer claim failed: '
+                . $exception->getMessage()
+            );
+
+            http_response_code(500);
+
+            echo json_encode([
+                'error' =>
+                    'Failed claiming destination transfer'
+            ]);
+        }
+    }
 }

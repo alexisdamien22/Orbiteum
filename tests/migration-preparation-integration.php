@@ -244,6 +244,8 @@ function getMigrationRecord(
             destination_host_id,
             claimed_by_agent_id,
             claimed_at,
+            destination_agent_id,
+            transfer_claimed_at,
             status,
             progress,
             archive_size,
@@ -264,7 +266,6 @@ function getMigrationRecord(
     );
 
     if (!$migration) {
-
         throw new RuntimeException(
             "Migration $migrationId not found"
         );
@@ -1185,6 +1186,318 @@ assertMigrationPreparation(
 echo "\n";
 echo "=================================\n";
 echo "Migration archive verification succeeded\n";
+echo "=================================\n";
+
+// ============================================================
+// 17. DESTINATION TRANSFER CLAIMING
+// ============================================================
+
+echo "\n";
+echo "=================================\n";
+echo "Testing destination transfer claiming\n";
+echo "=================================\n";
+
+// ============================================================
+// 17.1 VERIFY ARCHIVE READY
+// ============================================================
+
+$migration = getMigrationRecord(
+    $pdo,
+    $migrationId
+);
+
+assertMigrationPreparation(
+    $migration['status'] === 'transferring',
+    'Migration ready for destination transfer'
+);
+
+assertMigrationPreparation(
+    (int) $migration['progress'] === 40,
+    'Archive preparation completed at 40%'
+);
+
+assertMigrationPreparation(
+    (int) $migration['archive_size'] > 0,
+    'Archive size available'
+);
+
+assertMigrationPreparation(
+    preg_match(
+        '/^[a-f0-9]{64}$/',
+        $migration['archive_sha256'] ?? ''
+    ) === 1,
+    'Archive checksum available'
+);
+
+// ============================================================
+// 17.2 VERIFY SOURCE MANAGER CANNOT CLAIM TRANSFER
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    '/api/agents/migrations/claim-transfer',
+    null,
+    $agentA['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 200,
+    'Source agent transfer claim endpoint accessible'
+);
+
+$sourceClaim = $response['body']['migration'] ?? null;
+
+assertMigrationPreparation(
+    $sourceClaim === null
+    || (int) ($sourceClaim['id'] ?? 0) !== $migrationId,
+    'Agent A cannot claim its own outgoing transfer'
+);
+
+$migration = getMigrationRecord(
+    $pdo,
+    $migrationId
+);
+
+assertMigrationPreparation(
+    $migration['destination_agent_id'] === null,
+    'Migration not reserved by source agent'
+);
+
+// ============================================================
+// 17.3 DESTINATION MANAGER CLAIMS TRANSFER
+// ============================================================
+
+echo "[STEP] Manager B claiming transfer\n";
+
+$response = migrationRequest(
+    'POST',
+    '/api/agents/migrations/claim-transfer',
+    null,
+    $agentB['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 200,
+    'Destination transfer claim request succeeded'
+);
+
+$claimedTransfer = $response['body']['migration'] ?? null;
+
+assertMigrationPreparation(
+    is_array($claimedTransfer),
+    'Destination received a transfer assignment'
+);
+
+assertMigrationPreparation(
+    (int) ($claimedTransfer['id'] ?? 0) === $migrationId,
+    'Manager B claimed the expected migration'
+);
+
+assertMigrationPreparation(
+    (int) ($claimedTransfer['server_id'] ?? 0) === $serverId,
+    'Transfer references correct server'
+);
+
+assertMigrationPreparation(
+    (int) ($claimedTransfer['source_host_id'] ?? 0) === $hostA,
+    'Transfer references correct source host'
+);
+
+assertMigrationPreparation(
+    (int) ($claimedTransfer['destination_host_id'] ?? 0) === $hostB,
+    'Transfer references correct destination host'
+);
+
+// ============================================================
+// 17.4 VERIFY SOURCE MANAGER URL
+// ============================================================
+
+$sourceAgentUrl = rtrim(
+    (string) ($claimedTransfer['source_agent_url'] ?? ''),
+    '/'
+);
+
+assertMigrationPreparation(
+    $sourceAgentUrl !== '',
+    'Source manager URL returned'
+);
+
+$expectedSourceUrl = rtrim(
+    getenv('MANAGER_A_URL')
+        ?: 'http://127.0.0.1:9000',
+    '/'
+);
+
+assertMigrationPreparation(
+    $sourceAgentUrl === $expectedSourceUrl,
+    'Correct source manager URL returned'
+);
+
+// ============================================================
+// 17.5 VERIFY TRANSFER METADATA
+// ============================================================
+
+assertMigrationPreparation(
+    (int) ($claimedTransfer['archive_size'] ?? 0)
+        === (int) $migration['archive_size'],
+    'Transfer archive size matches PostgreSQL'
+);
+
+assertMigrationPreparation(
+    hash_equals(
+        $migration['archive_sha256'],
+        (string) ($claimedTransfer['archive_sha256'] ?? '')
+    ),
+    'Transfer archive checksum matches PostgreSQL'
+);
+
+// ============================================================
+// 17.6 VERIFY DATABASE CLAIM TRACKING
+// ============================================================
+
+$migration = getMigrationRecord(
+    $pdo,
+    $migrationId
+);
+
+assertMigrationPreparation(
+    (int) $migration['destination_agent_id']
+        === (int) $agentB['id'],
+    'Destination agent ID recorded'
+);
+
+assertMigrationPreparation(
+    !empty($migration['transfer_claimed_at']),
+    'Transfer claim timestamp recorded'
+);
+
+assertMigrationPreparation(
+    $migration['status'] === 'transferring',
+    'Migration remains in transferring state'
+);
+
+assertMigrationPreparation(
+    (int) $migration['progress'] === 50,
+    'Migration progress advanced to 50%'
+);
+
+assertMigrationPreparation(
+    (int) $migration['claimed_by_agent_id']
+        === (int) $agentA['id'],
+    'Source agent ownership preserved'
+);
+
+// ============================================================
+// 17.7 VERIFY REPEATED CLAIM REJECTED
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    '/api/agents/migrations/claim-transfer',
+    null,
+    $agentB['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 200,
+    'Repeated transfer claim request handled'
+);
+
+$repeatedClaim = $response['body']['migration'] ?? null;
+
+assertMigrationPreparation(
+    $repeatedClaim === null
+    || (int) ($repeatedClaim['id'] ?? 0) !== $migrationId,
+    'Same transfer cannot be claimed twice'
+);
+
+// ============================================================
+// 17.8 VERIFY SOURCE STILL CANNOT CLAIM
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    '/api/agents/migrations/claim-transfer',
+    null,
+    $agentA['token']
+);
+
+assertMigrationPreparation(
+    $response['status'] === 200,
+    'Source agent claim request handled'
+);
+
+$sourceClaim = $response['body']['migration'] ?? null;
+
+assertMigrationPreparation(
+    $sourceClaim === null
+    || (int) ($sourceClaim['id'] ?? 0) !== $migrationId,
+    'Source agent cannot claim reserved transfer'
+);
+
+// ============================================================
+// 17.9 VERIFY UNAUTHENTICATED CLAIM REJECTED
+// ============================================================
+
+$response = migrationRequest(
+    'POST',
+    '/api/agents/migrations/claim-transfer'
+);
+
+assertMigrationPreparation(
+    $response['status'] === 401,
+    'Unauthenticated transfer claim rejected'
+);
+
+// ============================================================
+// 17.10 VERIFY DATABASE OWNERSHIP UNCHANGED
+// ============================================================
+
+assertMigrationPreparation(
+    getServerHost(
+        $pdo,
+        $serverId
+    ) === $hostA,
+    'Server ownership remains with source host'
+);
+
+// ============================================================
+// 17.11 VERIFY TRANSFER CLAIM PERSISTENCE
+// ============================================================
+
+$migration = getMigrationRecord(
+    $pdo,
+    $migrationId
+);
+
+assertMigrationPreparation(
+    (int) $migration['destination_agent_id']
+        === (int) $agentB['id'],
+    'Destination ownership preserved'
+);
+
+assertMigrationPreparation(
+    (int) $migration['progress'] === 50,
+    'Transfer reservation progress preserved'
+);
+
+assertMigrationPreparation(
+    $migration['status'] === 'transferring',
+    'Migration awaits actual file transfer'
+);
+
+echo "\n";
+echo "=================================\n";
+echo "Destination transfer claiming succeeded\n";
+echo "=================================\n";
+
+echo "Migration ID       : $migrationId\n";
+echo "Server ID          : $serverId\n";
+echo "Source Agent       : {$agentA['id']}\n";
+echo "Destination Agent  : {$agentB['id']}\n";
+echo "Source URL         : $sourceAgentUrl\n";
+echo "Progress           : {$migration['progress']}%\n";
+
 echo "=================================\n";
 
 

@@ -507,6 +507,11 @@ CREATE TABLE server_migrations (
     claimed_by_agent_id INTEGER
     REFERENCES agents(id) ON DELETE SET NULL,
 
+    destination_agent_id INTEGER
+    REFERENCES agents(id) ON DELETE SET NULL,
+
+    transfer_claimed_at TIMESTAMP,
+
     claimed_at TIMESTAMP,
 
     status VARCHAR(30) NOT NULL DEFAULT 'pending'

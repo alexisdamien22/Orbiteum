@@ -115,5 +115,6 @@ $router->get('/api/migrations/:id',[MigrationController::class, 'get']);
 $router->post('/api/agents/migrations/claim',[MigrationController::class, 'claim']);
 $router->post('/api/agents/migrations/:id/prepared',[MigrationController::class, 'prepared']);
 $router->post('/api/agents/migrations/:id/archive-ready',[MigrationController::class, 'archiveReady']);
+$router->post('/api/agents/migrations/claim-transfer',[MigrationController::class, 'claimTransfer']);
 
 $router->dispatch();
