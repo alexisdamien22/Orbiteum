@@ -1268,4 +1268,189 @@ class MigrationController
             ]);
         }
     }
+
+    public static function destinationReady(
+        array $params
+    ): void {
+
+        $db = get_db();
+
+        $agent = self::authenticatedAgent($db);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $migrationId = (int) ($params['id'] ?? 0);
+
+        if ($migrationId <= 0) {
+            http_response_code(400);
+
+            echo json_encode([
+                'error' => 'Invalid migration ID'
+            ]);
+
+            return;
+        }
+
+        $statement = $db->prepare("
+            SELECT
+                m.id,
+                m.server_id,
+                m.destination_host_id,
+                m.destination_agent_id,
+                m.status,
+                m.progress,
+                s.host_id
+            FROM server_migrations m
+            JOIN servers s
+                ON s.id = m.server_id
+            WHERE m.id = :id
+        ");
+
+        $statement->execute([
+            'id' => $migrationId
+        ]);
+
+        $migration = $statement->fetch(
+            PDO::FETCH_ASSOC
+        );
+
+        if (!$migration) {
+
+            http_response_code(404);
+
+            echo json_encode([
+                'error' => 'Migration not found'
+            ]);
+
+            return;
+        }
+
+        if (
+            (int) $migration['destination_host_id']
+                !== (int) $agent['host_id']
+            || (int) $migration['destination_agent_id']
+                !== (int) $agent['id']
+            || (int) $migration['host_id']
+                !== (int) $agent['host_id']
+        ) {
+
+            http_response_code(403);
+
+            echo json_encode([
+                'error' =>
+                    'Migration not owned by destination agent'
+            ]);
+
+            return;
+        }
+
+        if (
+            $migration['status'] !== 'switching'
+            || (int) $migration['progress'] !== 95
+        ) {
+
+            http_response_code(409);
+
+            echo json_encode([
+                'error' =>
+                    'Migration is not ready for destination registration'
+            ]);
+
+            return;
+        }
+
+        echo json_encode([
+            'success' => true,
+            'server_id' => (int) $migration['server_id'],
+            'status' => 'switching',
+            'progress' => 95
+        ]);
+    }
+
+    public static function pendingDestinationRegistration(
+        array $params = []
+    ): void {
+
+        $db = get_db();
+
+        $agent = self::authenticatedAgent($db);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $statement = $db->prepare("
+            SELECT
+                m.id,
+                m.server_id,
+                m.destination_host_id,
+                m.status,
+                m.progress
+            FROM server_migrations m
+            JOIN servers s
+                ON s.id = m.server_id
+            WHERE m.destination_host_id = :host_id
+            AND m.destination_agent_id = :agent_id
+            AND s.host_id = :host_id
+            AND m.status = 'switching'
+            AND m.progress = 95
+            ORDER BY m.id
+        ");
+
+        $statement->execute([
+            'host_id' => $agent['host_id'],
+            'agent_id' => $agent['id']
+        ]);
+
+        echo json_encode([
+            'migrations' => $statement->fetchAll(
+                PDO::FETCH_ASSOC
+            )
+        ]);
+    }
+
+    public static function pendingSourceUnregistration(
+        array $params = []
+    ): void {
+
+        $db = get_db();
+
+        $agent = self::authenticatedAgent($db);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $statement = $db->prepare("
+            SELECT
+                m.id,
+                m.server_id,
+                m.source_host_id,
+                m.destination_host_id,
+                m.status,
+                m.progress
+            FROM server_migrations m
+            JOIN servers s
+                ON s.id = m.server_id
+            WHERE m.source_host_id = :host_id
+            AND m.claimed_by_agent_id = :agent_id
+            AND s.host_id = m.destination_host_id
+            AND m.status = 'switching'
+            AND m.progress = 95
+            ORDER BY m.id
+        ");
+
+        $statement->execute([
+            'host_id' => $agent['host_id'],
+            'agent_id' => $agent['id']
+        ]);
+
+        echo json_encode([
+            'migrations' => $statement->fetchAll(
+                PDO::FETCH_ASSOC
+            )
+        ]);
+    }
 }

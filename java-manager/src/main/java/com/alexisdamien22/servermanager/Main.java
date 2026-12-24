@@ -14,8 +14,10 @@ import com.alexisdamien22.servermanager.http.HealthHandler;
 import com.alexisdamien22.servermanager.http.MigrationArchiveHandler;
 import com.alexisdamien22.servermanager.http.StartApplicationHandler;
 import com.alexisdamien22.servermanager.http.StopApplicationHandler;
+import com.alexisdamien22.servermanager.migration.MigrationDestinationService;
 import com.alexisdamien22.servermanager.migration.MigrationDownloadService;
 import com.alexisdamien22.servermanager.migration.MigrationService;
+import com.alexisdamien22.servermanager.migration.MigrationSourceCleanupService;
 import com.alexisdamien22.servermanager.http.ApplicationLogsHandler;
 import com.alexisdamien22.servermanager.http.ApplicationProcessHandler;
 import com.alexisdamien22.servermanager.http.RestartApplicationHandler;
@@ -50,6 +52,11 @@ public class Main {
             new ApplicationManager();
 
         AgentInfo agentInfo;
+
+        Thread migrationThread;
+        Thread downloadThread;
+        Thread destinationThread;
+        Thread sourceCleanupThread;
         
         try {
 
@@ -99,67 +106,7 @@ public class Main {
                     applicationManager
                 );
 
-            MigrationDownloadService downloadService =
-                new MigrationDownloadService(
-                    apiUrl,
-                    agentInfo,
-                    Path.of(
-                        System.getenv().getOrDefault(
-                            "MIGRATION_DOWNLOAD_ROOT",
-                            "data/migration-downloads"
-                        )
-                    )
-                );
-
-            Thread downloadThread = new Thread(() -> {
-
-                while (!Thread.currentThread().isInterrupted()) {
-
-                    try {
-
-                        downloadService.processNext();
-
-                        Thread.sleep(5000);
-
-                    } catch (InterruptedException exception) {
-
-                        Thread.currentThread().interrupt();
-                        break;
-
-                    } catch (Exception exception) {
-
-                        System.err.println(
-                            "Migration download polling failed: "
-                            + exception.getMessage()
-                        );
-
-                        try {
-                            Thread.sleep(5000);
-                        } catch (InterruptedException interrupted) {
-                            Thread.currentThread().interrupt();
-                            break;
-                        }
-                    }
-                }
-            });
-
-            downloadThread.setDaemon(true);
-
-            if (Boolean.parseBoolean(
-                    System.getenv().getOrDefault(
-                        "ENABLE_MIGRATION_DOWNLOAD_POLLING",
-                        "false"
-                    )
-            )) {
-
-                downloadThread.start();
-
-                System.out.println(
-                    "Migration download polling enabled"
-                );
-            }
-
-            Thread migrationThread = new Thread(() -> {
+            migrationThread = new Thread(() -> {
 
                 while (!Thread.currentThread().isInterrupted()) {
 
@@ -192,7 +139,137 @@ public class Main {
             });
 
             migrationThread.setDaemon(true);
-            migrationThread.start();
+
+            MigrationDownloadService downloadService =
+                new MigrationDownloadService(
+                    apiUrl,
+                    agentInfo,
+                    Path.of(
+                        System.getenv().getOrDefault(
+                            "MIGRATION_DOWNLOAD_ROOT",
+                            "data/migration-downloads"
+                        )
+                    )
+                );
+
+            downloadThread = new Thread(() -> {
+
+                while (!Thread.currentThread().isInterrupted()) {
+
+                    try {
+
+                        downloadService.processNext();
+
+                        Thread.sleep(5000);
+
+                    } catch (InterruptedException exception) {
+
+                        Thread.currentThread().interrupt();
+                        break;
+
+                    } catch (Exception exception) {
+
+                        System.err.println(
+                            "Migration download polling failed: "
+                            + exception.getMessage()
+                        );
+
+                        try {
+                            Thread.sleep(5000);
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                }
+            });
+
+            downloadThread.setDaemon(true);
+            
+            MigrationDestinationService destinationService =
+                new MigrationDestinationService(
+                    apiUrl,
+                    agentInfo,
+                    applicationManager
+                );
+
+            destinationThread = new Thread(() -> {
+
+                while (!Thread.currentThread().isInterrupted()) {
+
+                    try {
+
+                        destinationService.processPending();
+
+                        Thread.sleep(5000);
+
+                    } catch (InterruptedException exception) {
+
+                        Thread.currentThread().interrupt();
+                        break;
+
+                    } catch (Exception exception) {
+
+                        System.err.println(
+                            "Destination registration polling failed: "
+                            + exception.getMessage()
+                        );
+
+                        try {
+
+                            Thread.sleep(5000);
+
+                        } catch (InterruptedException interrupted) {
+
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                }
+            });
+
+            destinationThread.setDaemon(true);
+
+            MigrationSourceCleanupService sourceCleanupService =
+                new MigrationSourceCleanupService(
+                    apiUrl,
+                    agentInfo,
+                    applicationManager
+                );
+
+            sourceCleanupThread = new Thread(() -> {
+
+                while (!Thread.currentThread().isInterrupted()) {
+
+                    try {
+
+                        sourceCleanupService.processPending();
+
+                        Thread.sleep(5000);
+
+                    } catch (InterruptedException exception) {
+
+                        Thread.currentThread().interrupt();
+                        break;
+
+                    } catch (Exception exception) {
+
+                        System.err.println(
+                            "Source cleanup polling failed: "
+                            + exception.getMessage()
+                        );
+
+                        try {
+                            Thread.sleep(5000);
+                        } catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                }
+            });
+
+            sourceCleanupThread.setDaemon(true);
 
             ApplicationStateService stateService =
                 new ApplicationStateService(
@@ -386,5 +463,38 @@ public class Main {
         }
 
         server.start();
+
+        System.out.println(
+            "Manager HTTP server started on port " + port
+        );
+
+        migrationThread.start();
+
+        if (Boolean.parseBoolean(
+            System.getenv().getOrDefault(
+                "ENABLE_MIGRATION_DOWNLOAD_POLLING",
+                "false"
+            )
+        )) {
+            downloadThread.start();
+        }
+
+        if (Boolean.parseBoolean(
+            System.getenv().getOrDefault(
+                "ENABLE_MIGRATION_DESTINATION_POLLING",
+                "false"
+            )
+        )) {
+            destinationThread.start();
+        }
+
+        if (Boolean.parseBoolean(
+            System.getenv().getOrDefault(
+                "ENABLE_MIGRATION_SOURCE_CLEANUP",
+                "false"
+            )
+        )) {
+            sourceCleanupThread.start();
+        }
     }
 }

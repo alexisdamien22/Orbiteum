@@ -206,6 +206,7 @@ jobs:
           MANAGER_PORT=9000 \
           ENABLE_TEST_ENDPOINTS=true \
           MIGRATION_ARCHIVE_ROOT=/tmp/orbiteum-manager-a/migration-archives \
+          ENABLE_MIGRATION_SOURCE_CLEANUP=true \
           nohup mvn -q exec:java \
             -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
             > /tmp/manager-a.log 2>&1 < /dev/null &
@@ -376,6 +377,7 @@ jobs:
           MIGRATION_STAGING_ROOT=/tmp/orbiteum-manager-b/migration-staging \
           INSTALLATION_ROOT=/tmp/orbiteum-manager-b \
           ENABLE_MIGRATION_DOWNLOAD_POLLING=true \
+          ENABLE_MIGRATION_DESTINATION_POLLING=true \
           nohup mvn -q exec:java \
             -Dexec.mainClass=com.alexisdamien22.servermanager.Main \
             > /tmp/manager-b-transfer.log 2>&1 < /dev/null &

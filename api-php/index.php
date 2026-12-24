@@ -122,5 +122,8 @@ $router->post('/api/agents/migrations/:id/downloaded',[MigrationController::clas
 $router->post('/api/agents/migrations/:id/extracted',[MigrationController::class, 'extracted']);
 $router->post('/api/agents/migrations/:id/promoted',[MigrationController::class, 'promoted']);
 $router->post('/api/agents/migrations/:id/switch',[MigrationController::class, 'switchOwnership']);
+$router->post('/api/agents/migrations/:id/destination-ready',[MigrationController::class, 'destinationReady']);
+$router->get('/api/agents/migrations/pending-registration',[MigrationController::class, 'pendingDestinationRegistration']);
+$router->get('/api/agents/migrations/pending-unregistration',[MigrationController::class, 'pendingSourceUnregistration']);
 
 $router->dispatch();

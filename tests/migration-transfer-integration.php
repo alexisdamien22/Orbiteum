@@ -848,6 +848,180 @@ assertTransfer(
     'Migration state persisted in PostgreSQL'
 );
 
+// ============================================================
+// 16. VERIFY DESTINATION REGISTRATION AND SOURCE CLEANUP
+// ============================================================
+
+echo "\n";
+echo "=================================\n";
+echo "Testing destination registration and source cleanup\n";
+echo "=================================\n";
+
+$appId = 'server-' . $serverId;
+
+function getManagerApplications(
+    int $port
+): array {
+
+    $response = @file_get_contents(
+        "http://127.0.0.1:$port/applications"
+    );
+
+    if ($response === false) {
+        throw new RuntimeException(
+            "Failed loading applications from manager $port"
+        );
+    }
+
+    return json_decode(
+        $response,
+        true,
+        512,
+        JSON_THROW_ON_ERROR
+    );
+}
+
+function findManagerApplication(
+    int $port,
+    string $applicationId
+): ?array {
+
+    foreach (
+        getManagerApplications($port)
+        as $application
+    ) {
+
+        if (
+            ($application['id'] ?? null)
+            === $applicationId
+        ) {
+            return $application;
+        }
+    }
+
+    return null;
+}
+
+// ============================================================
+// 16.1 WAIT FOR DESTINATION REGISTRATION
+// ============================================================
+
+$registered = false;
+
+for ($i = 0; $i < 30; $i++) {
+
+    $application = findManagerApplication(
+        9001,
+        $appId
+    );
+
+    if ($application !== null) {
+        $registered = true;
+        break;
+    }
+
+    sleep(2);
+}
+
+assertTransfer(
+    $registered,
+    'Migrated application registered on Manager B'
+);
+
+// ============================================================
+// 16.2 VERIFY DESTINATION APPLICATION STOPPED
+// ============================================================
+
+$application = findManagerApplication(
+    9001,
+    $appId
+);
+
+assertTransfer(
+    ($application['running'] ?? true) === false,
+    'Migrated application remains stopped'
+);
+
+// ============================================================
+// 16.3 WAIT FOR SOURCE UNREGISTRATION
+// ============================================================
+
+$unregistered = false;
+
+for ($i = 0; $i < 30; $i++) {
+
+    $application = findManagerApplication(
+        9000,
+        $appId
+    );
+
+    if ($application === null) {
+        $unregistered = true;
+        break;
+    }
+
+    sleep(2);
+}
+
+assertTransfer(
+    $unregistered,
+    'Migrated application unregistered from Manager A'
+);
+
+// ============================================================
+// 16.4 VERIFY SOURCE FILES PRESERVED
+// ============================================================
+
+$sourceDirectory =
+    dirname(__DIR__)
+    . '/java-manager/servers/migration-transfer-paper';
+
+assertTransfer(
+    is_file($sourceDirectory . '/paper.jar'),
+    'Source files preserved after unregistration'
+);
+
+// ============================================================
+// 16.5 VERIFY DESTINATION FILES PRESERVED
+// ============================================================
+
+$destinationDirectory =
+    '/tmp/orbiteum-manager-b/servers/migration-transfer-paper';
+
+assertTransfer(
+    is_file($destinationDirectory . '/paper.jar'),
+    'Destination files preserved after registration'
+);
+
+// ============================================================
+// 16.6 VERIFY MIGRATION STILL AWAITS COMPLETION
+// ============================================================
+
+$statement = $pdo->prepare("
+    SELECT status, progress
+    FROM server_migrations
+    WHERE id = :id
+");
+
+$statement->execute([
+    'id' => $migrationId
+]);
+
+$migration = $statement->fetch(
+    PDO::FETCH_ASSOC
+);
+
+assertTransfer(
+    $migration['status'] === 'switching'
+    && (int) $migration['progress'] === 95,
+    'Migration remains at 95% awaiting verification'
+);
+
+echo "\n";
+echo "=================================\n";
+echo "Destination registration and source cleanup succeeded\n";
+echo "=================================\n";
+
 
 // ============================================================
 // SUMMARY

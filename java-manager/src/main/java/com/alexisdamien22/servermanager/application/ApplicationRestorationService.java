@@ -41,8 +41,14 @@ public class ApplicationRestorationService {
         this.client = HttpClient.newHttpClient();
     }
 
-    public int restore()
-            throws IOException, InterruptedException {
+public int restore()
+        throws IOException, InterruptedException {
+
+    return restore(true);
+}
+
+public int restore(boolean allowAutoStart)
+        throws IOException, InterruptedException {
 
         // ====================================================
         // 1. REQUEST APPLICATIONS FROM PHP API
@@ -224,7 +230,7 @@ public class ApplicationRestorationService {
                 // 6. AUTOSTART IF ENABLED
                 // ============================================
 
-                if (config.isAutoStart()) {
+                if (allowAutoStart && config.isAutoStart()) {
 
                     try {
 
@@ -258,5 +264,22 @@ public class ApplicationRestorationService {
         }
 
         return restored;
+    }
+
+    public boolean restoreApplication(
+        long serverId)
+        throws IOException, InterruptedException {
+
+        if (serverId <= 0) {
+            throw new IllegalArgumentException(
+                "Invalid server ID"
+            );
+        }
+
+        restore(false);
+
+        return applicationManager.getConfiguredApplication(
+            "server-" + serverId
+        ) != null;
     }
 }

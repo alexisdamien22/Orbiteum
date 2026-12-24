@@ -131,6 +131,11 @@ public class MigrationDownloadService {
             "install_path"
         );
 
+        long serverId = JsonUtils.extractLong(
+            body,
+            "server_id"
+        );
+
         HttpRequest tokenRequest = HttpRequest.newBuilder()
             .uri(URI.create(
                 apiUrl
