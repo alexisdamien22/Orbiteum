@@ -11,6 +11,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
+import java.nio.file.Path;
+
 import java.time.Duration;
 
 import java.util.List;
@@ -174,8 +176,25 @@ public class ApplicationRestorationService {
 
                 config.setType(type);
 
+                Path installationRoot = Path.of(
+                    System.getenv().getOrDefault(
+                        "INSTALLATION_ROOT",
+                        "."
+                    )
+                ).toAbsolutePath().normalize();
+
+                Path workingDirectory = installationRoot
+                    .resolve(installPath)
+                    .normalize();
+
+                if (!workingDirectory.startsWith(installationRoot)) {
+                    throw new IOException(
+                        "Installation path escapes manager root"
+                    );
+                }
+
                 config.setWorkingDirectory(
-                    installPath
+                    workingDirectory.toString()
                 );
 
                 config.setStartupCommand(

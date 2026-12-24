@@ -121,5 +121,6 @@ $router->post('/api/agents/migrations/:id/validate-transfer-token',[MigrationCon
 $router->post('/api/agents/migrations/:id/downloaded',[MigrationController::class, 'downloaded']);
 $router->post('/api/agents/migrations/:id/extracted',[MigrationController::class, 'extracted']);
 $router->post('/api/agents/migrations/:id/promoted',[MigrationController::class, 'promoted']);
+$router->post('/api/agents/migrations/:id/switch',[MigrationController::class, 'switchOwnership']);
 
 $router->dispatch();

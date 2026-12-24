@@ -1088,4 +1088,184 @@ class MigrationController
             'progress' => 90
         ]);
     }
+
+    public static function switchOwnership(
+        array $params
+    ): void {
+
+        $db = get_db();
+
+        $agent = self::authenticatedAgent($db);
+
+        if ($agent === null) {
+            return;
+        }
+
+        $migrationId = filter_var(
+            $params['id'] ?? null,
+            FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1]]
+        );
+
+        if (!$migrationId) {
+
+            http_response_code(400);
+
+            echo json_encode([
+                'error' => 'Invalid migration ID'
+            ]);
+
+            return;
+        }
+
+        try {
+
+            $db->beginTransaction();
+
+            $statement = $db->prepare("
+                SELECT
+                    id,
+                    server_id,
+                    source_host_id,
+                    destination_host_id,
+                    destination_agent_id,
+                    status,
+                    progress
+                FROM server_migrations
+                WHERE id = :id
+                FOR UPDATE
+            ");
+
+            $statement->execute([
+                'id' => $migrationId
+            ]);
+
+            $migration = $statement->fetch(
+                PDO::FETCH_ASSOC
+            );
+
+            if (!$migration) {
+
+                $db->rollBack();
+
+                http_response_code(404);
+
+                echo json_encode([
+                    'error' => 'Migration not found'
+                ]);
+
+                return;
+            }
+
+            if (
+                (int) $migration['destination_host_id']
+                    !== (int) $agent['host_id']
+                || (int) $migration['destination_agent_id']
+                    !== (int) $agent['id']
+            ) {
+
+                $db->rollBack();
+
+                http_response_code(403);
+
+                echo json_encode([
+                    'error' =>
+                        'Migration not owned by this destination agent'
+                ]);
+
+                return;
+            }
+
+            if (
+                $migration['status'] !== 'verifying'
+                || (int) $migration['progress'] !== 90
+            ) {
+
+                $db->rollBack();
+
+                http_response_code(409);
+
+                echo json_encode([
+                    'error' =>
+                        'Migration is not ready for ownership switching'
+                ]);
+
+                return;
+            }
+
+            $updateServer = $db->prepare("
+                UPDATE servers
+                SET host_id = :destination_host_id
+                WHERE id = :server_id
+                AND host_id = :source_host_id
+                RETURNING id
+            ");
+
+            $updateServer->execute([
+                'destination_host_id' =>
+                    $migration['destination_host_id'],
+                'server_id' => $migration['server_id'],
+                'source_host_id' =>
+                    $migration['source_host_id']
+            ]);
+
+            if (!$updateServer->fetchColumn()) {
+
+                $db->rollBack();
+
+                http_response_code(409);
+
+                echo json_encode([
+                    'error' =>
+                        'Server ownership changed during migration'
+                ]);
+
+                return;
+            }
+
+            $updateMigration = $db->prepare("
+                UPDATE server_migrations
+                SET
+                    status = 'switching',
+                    progress = 95
+                WHERE id = :id
+            ");
+
+            $updateMigration->execute([
+                'id' => $migrationId
+            ]);
+
+            $db->commit();
+
+            echo json_encode([
+                'success' => true,
+                'migration_id' => (int) $migrationId,
+                'server_id' =>
+                    (int) $migration['server_id'],
+                'source_host_id' =>
+                    (int) $migration['source_host_id'],
+                'destination_host_id' =>
+                    (int) $migration['destination_host_id'],
+                'status' => 'switching',
+                'progress' => 95
+            ]);
+
+        } catch (Throwable $exception) {
+
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+
+            error_log(
+                'Migration ownership switch failed: '
+                . $exception->getMessage()
+            );
+
+            http_response_code(500);
+
+            echo json_encode([
+                'error' => 'Failed switching migration ownership'
+            ]);
+        }
+    }
 }

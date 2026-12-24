@@ -746,6 +746,110 @@ assertTransfer(
 
 
 // ============================================================
+// 15. VERIFY OWNERSHIP SWITCH
+// ============================================================
+
+$statement = $pdo->prepare("
+    SELECT token
+    FROM agents
+    WHERE host_id = :host_id
+");
+
+$statement->execute([
+    'host_id' => $hostB
+]);
+
+$agentBToken = $statement->fetchColumn();
+
+assertTransfer(
+    is_string($agentBToken)
+    && $agentBToken !== '',
+    'Destination agent token available'
+);
+
+$apiUrl = rtrim(
+    getenv('API_URL') ?: 'http://127.0.0.1:8000',
+    '/'
+);
+
+$context = stream_context_create([
+    'http' => [
+        'method' => 'POST',
+        'header' =>
+            "Authorization: Bearer "
+            . $agentBToken
+            . "\r\n",
+        'ignore_errors' => true,
+        'timeout' => 30
+    ]
+]);
+
+$response = file_get_contents(
+    $apiUrl
+    . '/api/agents/migrations/'
+    . $migrationId
+    . '/switch',
+    false,
+    $context
+);
+
+assertTransfer(
+    $response !== false,
+    'Ownership switch request completed'
+);
+
+$result = json_decode(
+    $response,
+    true,
+    512,
+    JSON_THROW_ON_ERROR
+);
+
+assertTransfer(
+    ($result['status'] ?? null) === 'switching',
+    'Migration entered switching state'
+);
+
+assertTransfer(
+    (int) ($result['progress'] ?? 0) === 95,
+    'Migration progress reached 95%'
+);
+
+$statement = $pdo->prepare("
+    SELECT host_id
+    FROM servers
+    WHERE id = :id
+");
+
+$statement->execute([
+    'id' => $serverId
+]);
+
+assertTransfer(
+    (int) $statement->fetchColumn() === $hostB,
+    'Server ownership transferred to Host B'
+);
+
+$statement = $pdo->prepare("
+    SELECT status, progress
+    FROM server_migrations
+    WHERE id = :id
+");
+
+$statement->execute([
+    'id' => $migrationId
+]);
+
+$migration = $statement->fetch(PDO::FETCH_ASSOC);
+
+assertTransfer(
+    $migration['status'] === 'switching'
+    && (int) $migration['progress'] === 95,
+    'Migration state persisted in PostgreSQL'
+);
+
+
+// ============================================================
 // SUMMARY
 // ============================================================
 
