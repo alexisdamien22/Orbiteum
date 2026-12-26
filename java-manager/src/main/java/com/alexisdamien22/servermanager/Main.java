@@ -494,7 +494,12 @@ public class Main {
                 "false"
             )
         )) {
+
             sourceCleanupThread.start();
+
+            System.out.println(
+                "Migration source cleanup enabled"
+            );
         }
     }
 }

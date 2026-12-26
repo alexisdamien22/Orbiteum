@@ -56,6 +56,13 @@ public class MigrationSourceCleanupService {
             HttpResponse.BodyHandlers.ofString()
         );
 
+        System.out.println(
+            "Source cleanup response: HTTP "
+            + response.statusCode()
+            + " "
+            + response.body()
+        );
+
         if (response.statusCode() != 200) {
             throw new IOException(
                 "Source cleanup polling failed: HTTP "
