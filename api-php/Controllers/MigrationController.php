@@ -1435,7 +1435,6 @@ class MigrationController
             JOIN servers s
                 ON s.id = m.server_id
             WHERE m.source_host_id = :host_id
-            AND m.claimed_by_agent_id = :agent_id
             AND s.host_id = m.destination_host_id
             AND m.status = 'switching'
             AND m.progress = 95
@@ -1443,8 +1442,7 @@ class MigrationController
         ");
 
         $statement->execute([
-            'host_id' => $agent['host_id'],
-            'agent_id' => $agent['id']
+            'host_id' => $agent['host_id']
         ]);
 
         echo json_encode([
