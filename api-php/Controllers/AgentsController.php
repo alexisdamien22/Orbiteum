@@ -183,4 +183,103 @@ class AgentsController
             'status' => 'ok'
         ]);
     }
+
+    public static function updateManagerRoot(
+        array $params = []
+    ): void {
+
+        $authorization =
+            $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+
+        if (!str_starts_with(
+            $authorization,
+            'Bearer '
+        )) {
+
+            http_response_code(401);
+
+            echo json_encode([
+                'error' => 'Missing agent token'
+            ]);
+
+            return;
+        }
+
+        $token = substr($authorization, 7);
+
+        $db = get_db();
+
+        $statement = $db->prepare("
+            SELECT id, host_id
+            FROM agents
+            WHERE token = :token
+        ");
+
+        $statement->execute([
+            'token' => $token
+        ]);
+
+        $agent = $statement->fetch(
+            PDO::FETCH_ASSOC
+        );
+
+        if (!$agent) {
+
+            http_response_code(401);
+
+            echo json_encode([
+                'error' => 'Invalid agent token'
+            ]);
+
+            return;
+        }
+
+        $body = json_decode(
+            file_get_contents('php://input'),
+            true
+        );
+
+        $managerRoot = $body['manager_root'] ?? null;
+
+        if (
+            !is_string($managerRoot)
+            || trim($managerRoot) === ''
+        ) {
+
+            http_response_code(400);
+
+            echo json_encode([
+                'error' => 'Invalid manager root'
+            ]);
+
+            return;
+        }
+
+        $statement = $db->prepare("
+            UPDATE hosts
+            SET manager_root = :manager_root
+            WHERE id = :host_id
+            RETURNING id
+        ");
+
+        $statement->execute([
+            'manager_root' => $managerRoot,
+            'host_id' => $agent['host_id']
+        ]);
+
+        if (!$statement->fetchColumn()) {
+
+            http_response_code(404);
+
+            echo json_encode([
+                'error' => 'Host not found'
+            ]);
+
+            return;
+        }
+
+        echo json_encode([
+            'updated' => true
+        ]);
+    }
 }

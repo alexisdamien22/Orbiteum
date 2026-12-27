@@ -508,6 +508,57 @@ assertTrue(
 );
 
 // ============================================================
+// VERIFY MANAGER ROOT REPORTING
+// ============================================================
+
+$deadline = time() + 60;
+
+$roots = [];
+
+while (time() < $deadline) {
+
+    $statement = $pdo->prepare("
+        SELECT id, manager_root
+        FROM hosts
+        WHERE id IN (:host_a, :host_b)
+    ");
+
+    $statement->execute([
+        'host_a' => $hostA,
+        'host_b' => $hostB
+    ]);
+
+    $roots = [];
+
+    foreach (
+        $statement->fetchAll(PDO::FETCH_ASSOC)
+        as $row
+    ) {
+        $roots[(int) $row['id']] =
+            $row['manager_root'];
+    }
+
+    if (
+        !empty($roots[$hostA])
+        && !empty($roots[$hostB])
+    ) {
+        break;
+    }
+
+    sleep(2);
+}
+
+assertTrue(
+    !empty($roots[$hostA]),
+    'Manager A root reported'
+);
+
+assertTrue(
+    !empty($roots[$hostB]),
+    'Manager B root reported'
+);
+
+// ============================================================
 // 4. IDENTIFY AGENTS
 // ============================================================
 

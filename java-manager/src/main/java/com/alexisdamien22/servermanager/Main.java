@@ -22,6 +22,7 @@ import com.alexisdamien22.servermanager.http.ApplicationLogsHandler;
 import com.alexisdamien22.servermanager.http.ApplicationProcessHandler;
 import com.alexisdamien22.servermanager.http.RestartApplicationHandler;
 import com.alexisdamien22.servermanager.agent.AgentHeartbeatService;
+import com.alexisdamien22.servermanager.agent.AgentHostConfigurationService;
 import com.alexisdamien22.servermanager.application.ApplicationRestorationService;
 import com.alexisdamien22.servermanager.application.ApplicationStateService;
 import com.sun.net.httpserver.HttpServer;
@@ -80,6 +81,14 @@ public class Main {
             agentInfo =
                     registrationService
                         .loadOrRegister();
+
+            AgentHostConfigurationService hostConfigurationService =
+                new AgentHostConfigurationService(
+                    apiUrl,
+                    agentInfo
+                );
+
+            hostConfigurationService.reportManagerRoot();
             
             ApplicationRestorationService restorationService =
                 new ApplicationRestorationService(
