@@ -335,6 +335,8 @@ jobs:
           php tests/migration-integration.php
 
       - name: Run Migration Preparation Integration
+        env:
+          MIGRATION_ARCHIVE_ROOT: /tmp/orbiteum-manager-a/migration-archives
         run: |
           php tests/migration-preparation-integration.php
 

@@ -1036,8 +1036,7 @@ assertMigrationPreparation(
 // ============================================================
 
 $archiveRoot = getenv('MIGRATION_ARCHIVE_ROOT')
-    ?: dirname(__DIR__)
-        . '/java-manager/data/migration-archives';
+    ?: '/tmp/orbiteum-manager-a/migration-archives';
 
 $archivePath = rtrim(
     $archiveRoot,
