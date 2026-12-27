@@ -40,6 +40,8 @@ CREATE TABLE hosts (
 
     agent_url TEXT,
 
+    manager_root TEXT,
+
     credential_reference VARCHAR(255),
 
     status VARCHAR(30) NOT NULL DEFAULT 'unknown'
@@ -193,6 +195,10 @@ CREATE TABLE servers (
 
     startup_command TEXT,
 
+    runtime_type VARCHAR(50),
+
+    runtime_version VARCHAR(100),
+
     startup_args JSONB
         CHECK (
             startup_args IS NULL
@@ -287,7 +293,37 @@ CREATE TABLE agents (
 );
 
 -- ============================================================
--- 10. INSTALLATION JOBS
+-- 10. HOST RUNTIMES
+-- Runtimes installed on individual hosts
+-- ============================================================
+
+CREATE TABLE host_runtimes (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+    host_id BIGINT NOT NULL
+        REFERENCES hosts(id) ON DELETE CASCADE,
+
+    runtime_type VARCHAR(50) NOT NULL,
+
+    runtime_version VARCHAR(100) NOT NULL,
+
+    executable_path TEXT NOT NULL,
+
+    managed BOOLEAN NOT NULL DEFAULT TRUE,
+
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+
+    UNIQUE (
+        host_id,
+        runtime_type,
+        runtime_version
+    )
+);
+
+-- ============================================================
+-- 11. INSTALLATION JOBS
 -- ============================================================
 
 CREATE TABLE installation_jobs (
@@ -341,7 +377,7 @@ CREATE TABLE installation_jobs (
 );
 
 -- ============================================================
--- 11. DOWNLOAD CACHE
+-- 12. DOWNLOAD CACHE
 -- Reusable downloaded files
 -- ============================================================
 
@@ -375,7 +411,7 @@ CREATE TABLE download_cache (
 );
 
 -- ============================================================
--- 12. DOWNLOAD JOBS
+-- 13. DOWNLOAD JOBS
 -- ============================================================
 
 CREATE TABLE download_jobs (
@@ -426,7 +462,7 @@ CREATE TABLE download_jobs (
 );
 
 -- ============================================================
--- 13. INSTALLED PACKAGES
+-- 14. INSTALLED PACKAGES
 -- Mods, plugins, server software and other packages
 -- ============================================================
 
@@ -468,7 +504,7 @@ CREATE TABLE installed_packages (
 );
 
 -- ============================================================
--- 14. INSTALLATION HISTORY
+-- 15 . INSTALLATION HISTORY
 -- ============================================================
 
 CREATE TABLE installation_history (
@@ -488,7 +524,7 @@ CREATE TABLE installation_history (
 );
 
 -- ============================================================
--- 15. SERVER MIGRATIONS
+-- 16. SERVER MIGRATIONS
 -- Tracks server migrations between hosts
 -- ============================================================
 
@@ -561,7 +597,7 @@ CREATE TABLE server_migrations (
 );
 
 -- ============================================================
--- 16. INDEXES
+-- 17. INDEXES
 -- ============================================================
 
 CREATE INDEX idx_servers_host_id
@@ -633,8 +669,14 @@ CREATE INDEX idx_server_migrations_status
 CREATE INDEX idx_server_migrations_claimed_by
     ON server_migrations(claimed_by_agent_id);
 
+CREATE INDEX idx_host_runtimes_host
+    ON host_runtimes(host_id);
+
+CREATE INDEX idx_host_runtimes_type
+    ON host_runtimes(runtime_type);
+
 -- ============================================================
--- 17. DEFAULT UPDATED_AT TRIGGER
+-- 18. DEFAULT UPDATED_AT TRIGGER
 -- ============================================================
 
 CREATE OR REPLACE FUNCTION update_updated_at()
@@ -665,8 +707,13 @@ CREATE TRIGGER trg_download_jobs_updated_at
 BEFORE UPDATE ON download_jobs
 FOR EACH ROW EXECUTE FUNCTION update_updated_at();
 
+CREATE TRIGGER trg_host_runtimes_updated_at
+BEFORE UPDATE ON host_runtimes
+FOR EACH ROW
+EXECUTE FUNCTION update_updated_at();
+
 -- ============================================================
--- 18. INITIAL HOST DATA
+-- 19. INITIAL HOST DATA
 -- ============================================================
 
 INSERT INTO hosts
@@ -693,7 +740,7 @@ VALUES
 );
 
 -- ============================================================
--- 19. INITIAL GAME DATA
+-- 20. INITIAL GAME DATA
 -- ============================================================
 
 INSERT INTO games (name, slug, description, category)
@@ -706,7 +753,7 @@ VALUES
     );
 
 -- ============================================================
--- 20. INITIAL SERVER SOFTWARE DATA
+-- 21. INITIAL SERVER SOFTWARE DATA
 -- ============================================================
 
 INSERT INTO server_software
