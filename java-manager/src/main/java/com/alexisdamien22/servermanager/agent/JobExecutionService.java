@@ -16,16 +16,19 @@ public class JobExecutionService {
     private final InstallerFactory installerFactory;
     private final ApplicationManager applicationManager;
     private final ApplicationRegistrationService registrationService;
+	private final AgentRuntimeSyncService runtimeSyncService;
 
     public JobExecutionService(
         AgentJobService jobService,
         ApplicationManager applicationManager,
-        ApplicationRegistrationService registrationService
+        ApplicationRegistrationService registrationService,
+		AgentRuntimeSyncService runtimeSyncService
     ) {
 
         this.jobService = jobService;
         this.applicationManager = applicationManager;
         this.registrationService = registrationService;
+		this.runtimeSyncService = runtimeSyncService;
 
         this.installerFactory = new InstallerFactory();
     }
@@ -104,6 +107,18 @@ public class JobExecutionService {
             jobService.completeJob(
                 job.getId()
             );
+
+			try {
+
+				runtimeSyncService.synchronize();
+
+			} catch (Exception exception) {
+
+				System.err.println(
+					"Runtime synchronization failed after installation: "
+					+ exception.getMessage()
+				);
+			}
 
             System.out.println(
                 "Completed installation job "

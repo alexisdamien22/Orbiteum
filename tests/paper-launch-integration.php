@@ -47,6 +47,76 @@ assertTrue(
     'Paper application found'
 );
 
+// ============================================================
+// VERIFY INSTALLED RUNTIME REGISTERED FOR HOST
+// ============================================================
+
+$pdo = new PDO(
+    getenv('DB_DSN')
+        ?: 'pgsql:host=127.0.0.1;port=5432;dbname=server_manager_test',
+    getenv('DB_USER') ?: 'test_user',
+    getenv('DB_PASSWORD') ?: 'test_password',
+    [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION
+    ]
+);
+
+// Retrieve the host that owns the installed server.
+
+$statement = $pdo->prepare("
+    SELECT host_id
+    FROM servers
+    WHERE id = :server_id
+");
+
+$statement->execute([
+    'server_id' => $serverId
+]);
+
+$hostId = $statement->fetchColumn();
+
+assertTrue(
+    $hostId !== false,
+    'Installed server has a host'
+);
+
+// Wait for runtime synchronization.
+//
+// Job completion happens before synchronization,
+// so the runtime record might not exist immediately.
+
+$runtimeRegistered = false;
+
+$deadline = time() + 30;
+
+while (time() < $deadline) {
+
+    $statement = $pdo->prepare("
+        SELECT COUNT(*)
+        FROM host_runtimes
+        WHERE host_id = :host_id
+          AND runtime_type = 'java'
+    ");
+
+    $statement->execute([
+        'host_id' => $hostId
+    ]);
+
+    if ((int) $statement->fetchColumn() > 0) {
+
+        $runtimeRegistered = true;
+
+        break;
+    }
+
+    sleep(2);
+}
+
+assertTrue(
+    $runtimeRegistered,
+    'Installed Java runtime registered for host'
+);
+
 $id =
     $application['id'];
 

@@ -354,7 +354,8 @@ public class Main {
                     new JobExecutionService(
                         jobService,
                         applicationManager,
-                        applicationregistrationService
+                        applicationregistrationService,
+                        runtimeSyncService
                     );
 
                 AgentJobPollingService
