@@ -1132,6 +1132,13 @@ $command =
     . escapeshellarg($apiUrl)
     . ' MANAGER_PORT=9000 '
     . 'ENABLE_TEST_ENDPOINTS=true '
+    . 'ENABLE_MIGRATION_SOURCE_CLEANUP=true '
+    . 'MIGRATION_ARCHIVE_ROOT='
+    . escapeshellarg(
+        '/tmp/orbiteum-manager-a/migration-archives'
+    )
+    . ' '
+    . 'ENABLE_TEST_ENDPOINTS=true '
     . 'nohup mvn -q exec:java '
     . '-Dexec.mainClass='
     . 'com.alexisdamien22.servermanager.Main '
