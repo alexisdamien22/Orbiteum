@@ -42,6 +42,7 @@ $router = new Router();
 $router->post('/api/agents/register',[AgentsController::class, 'register']);
 $router->post('/api/agents/heartbeat',[AgentsController::class, 'heartbeat']);
 $router->put('/api/agents/manager-root',[AgentsController::class, 'updateManagerRoot']);
+$router->put('/api/agents/runtimes', [AgentsController::class, 'syncRuntimes']);
 
 //AGENT APPLICATION ROUTES
 $router->put('/api/agents/servers/:id/runtime-config',[AgentApplicationsController::class, 'updateRuntimeConfig']);

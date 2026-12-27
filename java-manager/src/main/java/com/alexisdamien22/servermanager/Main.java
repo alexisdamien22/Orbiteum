@@ -4,6 +4,7 @@ import com.alexisdamien22.servermanager.agent.AgentInfo;
 import com.alexisdamien22.servermanager.agent.AgentJobPollingService;
 import com.alexisdamien22.servermanager.agent.AgentJobService;
 import com.alexisdamien22.servermanager.agent.AgentRegistrationService;
+import com.alexisdamien22.servermanager.agent.AgentRuntimeSyncService;
 import com.alexisdamien22.servermanager.agent.JobExecutionService;
 import com.alexisdamien22.servermanager.application.ApplicationManager;
 import com.alexisdamien22.servermanager.application.ApplicationRegistrationService;
@@ -89,6 +90,15 @@ public class Main {
                 );
 
             hostConfigurationService.reportManagerRoot();
+
+            AgentRuntimeSyncService runtimeSyncService =
+                new AgentRuntimeSyncService(
+                    apiUrl,
+                    agentInfo,
+                    hostConfigurationService.getManagerRoot()
+                );
+
+            runtimeSyncService.synchronize();
             
             ApplicationRestorationService restorationService =
                 new ApplicationRestorationService(

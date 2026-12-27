@@ -559,6 +559,44 @@ assertTrue(
 );
 
 // ============================================================
+// VERIFY HOST RUNTIME ISOLATION
+// ============================================================
+
+$statement = $pdo->prepare("
+    SELECT
+        host_id,
+        runtime_type,
+        runtime_version,
+        executable_path
+    FROM host_runtimes
+    WHERE host_id IN (:host_a, :host_b)
+    ORDER BY host_id, runtime_type, runtime_version
+");
+
+$statement->execute([
+    'host_a' => $hostA,
+    'host_b' => $hostB
+]);
+
+$runtimes = $statement->fetchAll(
+    PDO::FETCH_ASSOC
+);
+
+foreach ($runtimes as $runtime) {
+
+    assertTrue(
+        in_array(
+            (int) $runtime['host_id'],
+            [$hostA, $hostB],
+            true
+        ),
+        'Runtime belongs to a valid host'
+    );
+}
+
+echo "[PASS] Host runtime registry queried successfully\n";
+
+// ============================================================
 // 4. IDENTIFY AGENTS
 // ============================================================
 

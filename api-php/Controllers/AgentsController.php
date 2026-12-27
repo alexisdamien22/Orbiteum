@@ -282,4 +282,174 @@ class AgentsController
             'updated' => true
         ]);
     }
+
+    public static function syncRuntimes(
+        array $params = []
+    ): void {
+
+        $authorization =
+            $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+
+        if (!str_starts_with(
+            $authorization,
+            'Bearer '
+        )) {
+            http_response_code(401);
+
+            echo json_encode([
+                'error' => 'Missing agent token'
+            ]);
+
+            return;
+        }
+
+        $token = substr($authorization, 7);
+
+        $db = get_db();
+
+        $agentStmt = $db->prepare("
+            SELECT id, host_id
+            FROM agents
+            WHERE token = :token
+        ");
+
+        $agentStmt->execute([
+            'token' => $token
+        ]);
+
+        $agent = $agentStmt->fetch(
+            PDO::FETCH_ASSOC
+        );
+
+        if (!$agent) {
+            http_response_code(401);
+
+            echo json_encode([
+                'error' => 'Invalid agent token'
+            ]);
+
+            return;
+        }
+
+        $body = json_decode(
+            file_get_contents('php://input'),
+            true
+        );
+
+        if (
+            !is_array($body)
+            || !isset($body['runtimes'])
+            || !is_array($body['runtimes'])
+            || !array_is_list($body['runtimes'])
+        ) {
+            http_response_code(400);
+
+            echo json_encode([
+                'error' => 'Invalid runtime list'
+            ]);
+
+            return;
+        }
+
+        try {
+
+            $db->beginTransaction();
+
+            $statement = $db->prepare("
+                INSERT INTO host_runtimes
+                (
+                    host_id,
+                    runtime_type,
+                    runtime_version,
+                    executable_path,
+                    managed
+                )
+                VALUES
+                (
+                    :host_id,
+                    :runtime_type,
+                    :runtime_version,
+                    :executable_path,
+                    :managed
+                )
+                ON CONFLICT (
+                    host_id,
+                    runtime_type,
+                    runtime_version
+                )
+                DO UPDATE SET
+                    executable_path = EXCLUDED.executable_path,
+                    managed = EXCLUDED.managed
+            ");
+
+            foreach ($body['runtimes'] as $runtime) {
+
+                if (
+                    !is_array($runtime)
+                    || !is_string(
+                        $runtime['runtime_type'] ?? null
+                    )
+                    || trim($runtime['runtime_type']) === ''
+                    || !is_string(
+                        $runtime['runtime_version'] ?? null
+                    )
+                    || trim($runtime['runtime_version']) === ''
+                    || !is_string(
+                        $runtime['executable_path'] ?? null
+                    )
+                    || trim($runtime['executable_path']) === ''
+                    || !is_bool(
+                        $runtime['managed'] ?? null
+                    )
+                ) {
+
+                    $db->rollBack();
+
+                    http_response_code(400);
+
+                    echo json_encode([
+                        'error' => 'Invalid runtime entry'
+                    ]);
+
+                    return;
+                }
+
+                $statement->execute([
+                    'host_id' => $agent['host_id'],
+                    'runtime_type' =>
+                        $runtime['runtime_type'],
+                    'runtime_version' =>
+                        $runtime['runtime_version'],
+                    'executable_path' =>
+                        $runtime['executable_path'],
+                    'managed' =>
+                        $runtime['managed'] ? 'true' : 'false'
+                ]);
+            }
+
+            $db->commit();
+
+            echo json_encode([
+                'success' => true,
+                'count' => count($body['runtimes'])
+            ]);
+
+        } catch (Throwable $exception) {
+
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+
+            error_log(
+                'Runtime synchronization failed: '
+                . $exception->getMessage()
+            );
+
+            http_response_code(500);
+
+            echo json_encode([
+                'error' => 'Runtime synchronization failed'
+            ]);
+        }
+    }
 }
