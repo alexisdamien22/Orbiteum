@@ -1545,6 +1545,17 @@ assertTrue(
 
 echo "[STEP] Testing cross-host status update\n";
 
+// Record the database status before the unauthorized request.
+
+$statusBefore = getServerStatus(
+    $pdo,
+    $serverAId
+);
+
+echo "[DEBUG] Status before: $statusBefore\n";
+
+// Agent B attempts to change Server A's status.
+
 $response = apiRequest(
     'PUT',
     '/api/agents/servers/'
@@ -1556,18 +1567,47 @@ $response = apiRequest(
     $agentB['token']
 );
 
+echo "[DEBUG] Unauthorized response: "
+    . $response['status']
+    . "\n";
+
+echo "[DEBUG] Response body: "
+    . json_encode($response['body'])
+    . "\n";
+
+// Verify that Agent B was rejected.
+
 assertTrue(
     $response['status'] === 404,
     'Agent B cannot update Server A status'
 );
 
+// Retrieve the database status after the request.
+
+$statusAfter = getServerStatus(
+    $pdo,
+    $serverAId
+);
+
+echo "[DEBUG] Status after: $statusAfter\n";
+
+// Verify that the unauthorized request did not modify
+// the database status.
+
 assertTrue(
-    getServerStatus(
-        $pdo,
-        $serverAId
-    ) === 'stopped',
+    $statusAfter === $statusBefore,
     'Server A status unchanged after unauthorized update'
 );
+
+// Verify that the application is still stopped.
+
+waitForApplicationRunning(
+    $managerAPort,
+    $appAId,
+    false
+);
+
+echo "[PASS] Server A remains stopped in Manager A\n";
 
 // ============================================================
 // 15.5 VERIFY INVALID STATUS REJECTED
