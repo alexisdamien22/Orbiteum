@@ -57,7 +57,8 @@ public class MigrationSourceCleanupService {
         );
 
         System.out.println(
-            "Source cleanup response: HTTP "
+            "[" + java.time.Instant.now() + "] "
+            + "Source cleanup response: HTTP "
             + response.statusCode()
             + " "
             + response.body()

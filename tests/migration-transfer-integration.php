@@ -831,6 +831,41 @@ assertTransfer(
 );
 
 $statement = $pdo->prepare("
+    SELECT token
+    FROM agents
+    WHERE host_id = :host_id
+");
+
+$statement->execute([
+    'host_id' => $hostA
+]);
+
+$agentAToken = $statement->fetchColumn();
+
+$context = stream_context_create([
+    'http' => [
+        'method' => 'GET',
+        'header' =>
+            "Authorization: Bearer "
+            . $agentAToken
+            . "\r\n",
+        'ignore_errors' => true,
+        'timeout' => 15
+    ]
+]);
+
+$response = file_get_contents(
+    rtrim(getenv('API_URL'), '/')
+    . '/api/agents/migrations/pending-unregistration',
+    false,
+    $context
+);
+
+echo "Pending unregistration response: "
+    . $response
+    . "\n";
+
+$statement = $pdo->prepare("
     SELECT status, progress
     FROM server_migrations
     WHERE id = :id
